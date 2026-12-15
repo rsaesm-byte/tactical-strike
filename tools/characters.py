@@ -26,6 +26,9 @@ with sync_playwright() as p:
           g.player.alive = false; g.deathCam = null; g.update = () => {}; const c = g.camera; c.fov = 50; c.updateProjectionMatrix();
           c.position.set(...cam); c.lookAt(17, 1.0, 0); g.render(false); }''', cam)
         pg.screenshot(path=f'{OUT}/c_lineup_{view}.png')
+    for nm, cam, look in [('close_ct', [14.6, 1.62, -1.0], [13.0, 1.4, 0]), ('close_t', [21.4, 1.55, -1.1], [21.0, 1.3, 0])]:
+        pg.evaluate('''([cam, look]) => { const g = window.__TS, c = g.camera; c.fov = 40; c.updateProjectionMatrix(); c.position.set(...cam); c.lookAt(...look); g.render(false); }''', [cam, look])
+        pg.screenshot(path=f'{OUT}/c_{nm}.png')
     # queda
     pg.evaluate('''() => { const g = window.__TS; const m = g.bots[0].model; m.die(0, 1, false); for (let k = 0; k < 90; k++) m.animate(1/60, {});
         const c = g.camera; c.position.set(13.5, 1.6, 3.2); c.lookAt(13, 0.3, 0.4); g.render(false); }''')

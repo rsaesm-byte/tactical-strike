@@ -13,7 +13,7 @@ with sync_playwright() as p:
     pg.click('#btn-start'); pg.wait_for_timeout(300)
     pg.evaluate('window.__TS.externalStepping = true; window.__TS.debugStep(30)')
     for slot, name in [(1, 'rifle'), (2, 'pistol'), (3, 'knife')]:
-        pg.evaluate(f'''() => {{ const g = window.__TS, p = g.player; p.yaw = -Math.PI/2 + 0.6; p.pitch = 0.05; p.switchTo({slot}); p.showWeapon(); p.weapon.equipping = 0; g.debugStep(3); g.render(true); }}''')
+        pg.evaluate(f'''() => {{ const g = window.__TS, p = g.player; p.yaw = -Math.PI/2 + 0.6; p.pitch = 0.05; if ({slot} === 1 && !p.inventory[1]) p.givePrimary('k47'); p.switchTo({slot}); p.showWeapon(); p.weapon.equipping = 0; g.debugStep(3); g.render(true); }}''')
         pg.screenshot(path=f'{OUT}/vm_{name}.png')
     pg.evaluate('''() => { const g = window.__TS, p = g.player; p.givePrimary('sniper'); p.weapon.equipping = 0; p.showWeapon(); g.debugStep(3); g.render(true); }''')
     pg.screenshot(path=f'{OUT}/vm_sniper.png')

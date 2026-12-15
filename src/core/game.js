@@ -56,6 +56,8 @@ export class Game {
     this.viewCamera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.01, 10);
     this.viewHemi = new THREE.HemisphereLight(0xfff0dc, 0x6b5a44, 1.4); this.viewScene.add(this.viewHemi);
     this.viewSun = new THREE.DirectionalLight(0xfff0d6, 2.2); this.viewScene.add(this.viewSun, this.viewSun.target);
+    // luz de contorno na arma em 1ª pessoa: realça arestas e o brilho do metal
+    this.viewRim = new THREE.DirectionalLight(0xcfe0ff, 1.1); this.viewRim.position.set(-1, 0.6, 1.2); this.viewScene.add(this.viewRim);
 
     // textura a textura, com progresso (geração procedural)
     const kinds = ['sand', 'plaster', 'sandstone', 'stone', 'wood', 'metal', 'concrete'];

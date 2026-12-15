@@ -2,6 +2,7 @@
 // acessórios e marcadores de empunhadura (gripR/gripL) usados pelas mãos em 1ª e 3ª pessoa.
 // Convenção: frente da arma = -Z, origem no punho (mão direita).
 import * as THREE from 'three';
+import { stippleNormal, wearRoughness, woodGrain, twillNormal, leatherNormal } from '../core/fabric.js';
 import { WEAPONS } from '../core/config.js';
 const WEAPON_MODELS = Object.fromEntries(Object.values(WEAPONS).map((w) => [w.id, w.model]));
 
@@ -13,22 +14,33 @@ function noiseTex(base, amount, size = 128, seed = 7) {
   for (let i = 0; i < size * size; i++) { const v = base + (r() - 0.5) * amount * 255; img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v; img.data[i * 4 + 3] = 255; }
   x.putImageData(img, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6); return t;
 }
+// camuflado da manga em 1ª pessoa (mesmo padrão do uniforme do personagem)
+function sleeveCamo(team) {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  const pal = team === 'atk' ? ['#a8936c', '#8a744f', '#c2ad86', '#6e5f45'] : ['#56657a', '#46546a', '#6d7b8e', '#353f4f'];
+  let s = team === 'atk' ? 3 : 9; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  x.fillStyle = pal[0]; x.fillRect(0, 0, 128, 128);
+  for (let l = 1; l < pal.length; l++) { x.fillStyle = pal[l]; for (let i = 0; i < 14; i++) { const cx = r() * 128, cy = r() * 128; x.beginPath(); for (let k = 0; k <= 10; k++) { const a = k / 10 * 6.283, rr = (5 + r() * 9) * (0.6 + Math.sin(a * 3 + cx) * 0.3); x[k ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * rr * 1.6, cy + Math.sin(a) * rr); } x.fill(); } }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 2); return t;
+}
 export function mats() {
   if (M.ready) return M;
   const rough = noiseTex(150, 0.35), rough2 = noiseTex(185, 0.25, 128, 13);
   const std = (o) => new THREE.MeshStandardMaterial(o);
-  M.gunmetal = std({ color: 0x34373a, metalness: 0.75, roughness: 0.55, roughnessMap: rough });
-  M.parkerized = std({ color: 0x2b2d2c, metalness: 0.55, roughness: 0.7, roughnessMap: rough });
+  // metais com desgaste (riscos e pontos polidos pelo uso) e verniz de óleo; polímeros com pontilhado
+  const wear = wearRoughness(), stip = stippleNormal(), phys = (o) => new THREE.MeshPhysicalMaterial(o);
+  M.gunmetal = phys({ color: 0x303336, metalness: 0.8, roughness: 0.62, roughnessMap: wear, clearcoat: 0.35, clearcoatRoughness: 0.45, bumpMap: rough, bumpScale: 0.4 });
+  M.parkerized = phys({ color: 0x2a2c2b, metalness: 0.55, roughness: 0.78, roughnessMap: wear, clearcoat: 0.15, clearcoatRoughness: 0.6, bumpMap: rough, bumpScale: 0.6 });
   M.steel = std({ color: 0x9aa0a6, metalness: 0.95, roughness: 0.28 });
-  M.polymer = std({ color: 0x1f2022, metalness: 0.0, roughness: 0.75, roughnessMap: rough2 });
-  M.fde = std({ color: 0xa28a64, metalness: 0.0, roughness: 0.72, roughnessMap: rough2 });
-  M.olive = std({ color: 0x545c3b, metalness: 0.05, roughness: 0.7, roughnessMap: rough2 });
+  M.polymer = std({ color: 0x1e1f21, metalness: 0.0, roughness: 0.72, roughnessMap: wear, normalMap: stip, normalScale: new THREE.Vector2(0.45, 0.45) });
+  M.fde = std({ color: 0xa28a64, metalness: 0.0, roughness: 0.7, roughnessMap: wear, normalMap: stip, normalScale: new THREE.Vector2(0.4, 0.4) });
+  M.olive = std({ color: 0x545c3b, metalness: 0.05, roughness: 0.68, roughnessMap: wear, normalMap: stip, normalScale: new THREE.Vector2(0.4, 0.4) });
   M.glass = std({ color: 0x1a2c36, metalness: 0.2, roughness: 0.02, emissive: 0x050a0d, envMapIntensity: 2.5 });
   M.redDot = new THREE.MeshBasicMaterial({ color: 0xff3020 });
-  M.glove = std({ color: 0x2f2d28, roughness: 0.88, roughnessMap: rough2 });
+  M.glove = std({ color: 0x2f2d28, roughness: 0.85, normalMap: leatherNormal(), normalScale: new THREE.Vector2(0.7, 0.7) });
   M.gloveKnuckle = std({ color: 0x1c1b18, roughness: 0.6 });
-  M.sleeve = std({ color: 0x6f6851, roughness: 0.95, roughnessMap: rough2 });
-  M.sleeveCT = std({ color: 0x45556a, roughness: 0.95, roughnessMap: rough2 });
+  M.sleeve = std({ color: 0xc8c8c8, map: sleeveCamo('atk'), normalMap: twillNormal(), normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.95 });
+  M.sleeveCT = std({ color: 0xffffff, map: sleeveCamo('def'), normalMap: twillNormal(), normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.95 });
   M.watch = std({ color: 0x151515, roughness: 0.4, metalness: 0.3 });
   M.blade = std({ color: 0xc2c7cc, metalness: 1, roughness: 0.15 });
   M.bladeDark = std({ color: 0x2a2c2e, metalness: 0.85, roughness: 0.35 });
@@ -38,7 +50,7 @@ export function mats() {
   M.fletchA = std({ color: 0xd83a2a, roughness: 0.8 }); M.fletchB = std({ color: 0xf2eee0, roughness: 0.8 });
   M.carbon = std({ color: 0x1c1d20, roughness: 0.45, metalness: 0.2 }); M.olive = M.olive || std({ color: 0x4a5236, roughness: 0.7 }); M.brass = M.brass || std({ color: 0xb8893a, metalness: 0.9, roughness: 0.35 });
   M.paracord = std({ color: 0x3d4a2c, roughness: 0.95 });
-  M.wood = std({ color: 0x5c3820, roughness: 0.55, roughnessMap: rough2 });
+  M.wood = phys({ color: 0xffffff, map: woodGrain(), roughness: 0.5, roughnessMap: rough2, clearcoat: 0.5, clearcoatRoughness: 0.35 });
   M.steelDark = std({ color: 0x6d7378, metalness: 0.9, roughness: 0.35 });
   M.ready = true; return M;
 }

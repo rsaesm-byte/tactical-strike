@@ -1,5 +1,5 @@
 {
- "version": "0.4.2",
+ "version": "0.5.0",
  "files": [
   "src/ai/bot.js",
   "src/ai/character_model.js",
@@ -10,6 +10,7 @@
   "src/combat/economy.js",
   "src/core/bomb.js",
   "src/core/config.js",
+  "src/core/fabric.js",
   "src/core/game.js",
   "src/core/merge.js",
   "src/core/round_manager.js",

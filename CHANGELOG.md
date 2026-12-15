@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 0.5.0 — 15/12/2026 — Armas e personagens mais realistas
+- **Personagens (CT e Terroristas) refeitos:** proporções humanas (coxas, panturrilhas, braços e ombros com volume), tronco com
+  peito/abdômen/gola, colete porta-placas arredondado com fitas MOLLE em relevo, cinta lateral, alças acolchoadas,
+  porta-carregadores com aba e elástico, patch da equipe, cinto com fivela, bolsos cargo, coldre de perna, joelheiras e
+  cotoveleiras de verdade (não bolinhas), calça dobrada na bota, botas com cano, couro granulado, cadarço e sola com cravos.
+  Rosto com crânio, mandíbula, queixo, maçãs, nariz, olhos com íris, sobrancelhas, lábios, orelhas e barba em alguns.
+- **Tecidos com relevo real:** texturas procedurais viram normal maps (sarja do uniforme com costuras, nylon MOLLE, couro, pele).
+- **Armas:** metal com desgaste (riscos e pontos polidos), verniz de óleo (clearcoat), polímero pontilhado, madeira com veios e
+  verniz, luvas de couro, mangas camufladas do time em 1ª pessoa e luz de contorno que destaca as arestas da arma.
+- `src/core/fabric.js` novo (texturas e caixas arredondadas). Custo: ~450 mil triângulos no 7v7 (antes ~300 mil), CPU 1,2 ms/quadro.
+
 ## 0.4.2 — 15/12/2026 — Miolos no headshot
 - **Crânio estourando:** no headshot fatal o crânio estoura em lascas curvas (osso por fora, vermelho por dentro) e o cérebro
   sai em pedaços rosados com sulcos, que voam girando, pingam sangue, quicam, amassam e ficam no chão manchando por ~12 s.
