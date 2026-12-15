@@ -28,7 +28,7 @@ export class AudioManager {
 
   applyVolumes(s) {
     if (!this.ctx) return;
-    this.master.gain.value = s.volMaster;
+    this.master.gain.value = s.volMaster; this.baseMaster = s.volMaster;
     this.bus.weapons.gain.value = s.volWeapons; this.bus.world.gain.value = s.volWeapons * 0.9;
     this.bus.ambient.gain.value = s.volAmbient; this.bus.ui.gain.value = s.volUi;
   }
@@ -195,6 +195,82 @@ export class AudioManager {
     if (kind === 'win') [523, 659, 784, 1046].forEach((f, i) => this.tone(out, t + i * 0.12, 0.35, { type: 'triangle', freq: f, gain: 0.16 }));
     if (kind === 'lose') [440, 349, 294].forEach((f, i) => this.tone(out, t + i * 0.18, 0.45, { type: 'sawtooth', freq: f, gain: 0.07 }));
     if (kind === 'kill') this.tone(out, t, 0.1, { type: 'triangle', freq: 2200, gain: 0.12 });
+  }
+
+
+  // ---------- granadas, bomba e voz ----------
+  explosion(pos, big = 1) {
+    if (!this.enabled) return;
+    const d = this.dist(pos), t = this.ctx.currentTime + Math.min(0.3, d / 343);
+    const out = this.out('weapons', pos, { refDistance: 10 * big, rolloff: 0.7, reverb: 0.6 }); out.gain.value = 1.8 * big;
+    this.noiseBurst(out, t, 0.06, { type: 'highpass', freq: 1800, gain: 1, attack: 0.001 });
+    this.noiseBurst(out, t, 1.4 * big, { type: 'lowpass', freq: 900, freqEnd: 120, q: 0.5, gain: 1.4, attack: 0.002 });
+    this.tone(out, t, 1.2 * big, { type: 'sine', freq: 70, freqEnd: 28, gain: 1.4, attack: 0.003 });
+    this.noiseBurst(out, t + 0.3, 1.6, { type: 'bandpass', freq: 2600, q: 1.5, gain: 0.12, attack: 0.2 }); // detritos caindo
+  }
+  flashBang(pos) {
+    if (!this.enabled) return;
+    const t = this.ctx.currentTime, out = this.out('weapons', pos, { refDistance: 8, rolloff: 0.8, reverb: 0.5 }); out.gain.value = 1.6;
+    this.noiseBurst(out, t, 0.25, { type: 'highpass', freq: 1200, gain: 1.2, attack: 0.001 }); this.tone(out, t, 0.3, { freq: 160, freqEnd: 50, gain: 0.8 });
+  }
+  // zumbido no ouvido: tom agudo + abafa o resto por alguns segundos
+  flashRing(dur) {
+    if (!this.enabled) return;
+    const t = this.ctx.currentTime, out = this.out('ui', null, { reverb: 0 });
+    this.tone(out, t, Math.min(4, dur), { type: 'sine', freq: 3400, gain: 0.12 * Math.min(1, dur / 3), attack: 0.02 });
+    const m = this.master.gain; m.cancelScheduledValues(t); m.setValueAtTime(m.value, t); m.linearRampToValueAtTime(m.value * 0.25, t + 0.05); m.linearRampToValueAtTime(this.baseMaster ?? m.value, t + Math.min(4, dur));
+  }
+  smokeHiss(pos) {
+    if (!this.enabled) return;
+    const t = this.ctx.currentTime, out = this.out('world', pos, { refDistance: 3, rolloff: 1.2, reverb: 0.2 });
+    this.noiseBurst(out, t, 2.6, { type: 'highpass', freq: 3500, freqEnd: 1500, gain: 0.35, attack: 0.05 });
+  }
+  molotovBreak(pos) {
+    if (!this.enabled) return;
+    const t = this.ctx.currentTime, out = this.out('world', pos, { refDistance: 4, rolloff: 1.2, reverb: 0.3 });
+    for (let i = 0; i < 5; i++) this.tone(out, t + i * 0.02, 0.15, { type: 'triangle', freq: 2500 + Math.random() * 3000, gain: 0.12 });
+    this.noiseBurst(out, t, 0.6, { type: 'lowpass', freq: 600, gain: 0.8, attack: 0.03 });
+  }
+  startFire(pos) {
+    if (!this.enabled || this.fireSrc) return;
+    const ctx = this.ctx, src = ctx.createBufferSource(); src.buffer = this.makeNoise(3); src.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = 0.4;
+    const out = this.out('world', pos, { refDistance: 4, rolloff: 1.3, reverb: 0.2 }); out.gain.value = 0.5;
+    src.connect(f).connect(out); src.start(); this.fireSrc = src;
+  }
+  stopFire() { try { this.fireSrc?.stop(); } catch { /* */ } this.fireSrc = null; }
+  grenadeBounce(pos, type) {
+    if (!this.enabled || this.dist(pos) > 30) return;
+    const t = this.ctx.currentTime, out = this.out('world', pos, { refDistance: 2, rolloff: 1.4, reverb: 0.15 });
+    if (type === 'molotov') this.tone(out, t, 0.1, { type: 'triangle', freq: 1800, gain: 0.1 });
+    else { this.tone(out, t, 0.12, { type: 'triangle', freq: 900 + Math.random() * 300, gain: 0.22 }); this.noiseBurst(out, t, 0.04, { type: 'bandpass', freq: 2500, q: 4, gain: 0.25 }); }
+  }
+  pinPull() { if (!this.enabled) return; const out = this.out('weapons', null, { reverb: 0 }); const t = this.ctx.currentTime; this.tone(out, t, 0.08, { type: 'triangle', freq: 3200, gain: 0.12 }); this.noiseBurst(out, t + 0.05, 0.05, { type: 'bandpass', freq: 4000, q: 6, gain: 0.2 }); }
+  throwWhoosh() { if (!this.enabled) return; const out = this.out('weapons', null, { reverb: 0 }); this.noiseBurst(out, this.ctx.currentTime, 0.25, { type: 'bandpass', freq: 700, freqEnd: 2000, q: 1.5, gain: 0.3, attack: 0.06 }); }
+  bombBeep(pos, urgent = 0) {
+    if (!this.enabled) return;
+    const t = this.ctx.currentTime, out = this.out('world', pos, { refDistance: 6, rolloff: 0.8, reverb: 0.2 }); out.gain.value = 0.9;
+    this.tone(out, t, 0.09, { type: 'square', freq: 1650 + urgent * 300, gain: 0.18 });
+  }
+  keypad(i) { if (!this.enabled) return; const out = this.out('weapons', null, { reverb: 0 }); this.tone(out, this.ctx.currentTime, 0.07, { type: 'square', freq: 900 + (i % 4) * 140, gain: 0.06 }); }
+  defuseClick() { if (!this.enabled) return; const out = this.out('weapons', null, { reverb: 0 }); this.noiseBurst(out, this.ctx.currentTime, 0.04, { type: 'bandpass', freq: 3000, q: 8, gain: 0.25 }); }
+
+  // voz cômica do headshot: síntese de fala do navegador (sem arquivos de áudio) + jingle
+  headshotVoice() {
+    if (!this.enabled) return;
+    const t = this.ctx.currentTime, out = this.out('ui', null, { reverb: 0.1 });
+    [880, 1175, 1568].forEach((f, i) => this.tone(out, t + i * 0.07, 0.18, { type: 'triangle', freq: f, gain: 0.12 }));
+    try {
+      const say = (txt, o) => { const u = new SpeechSynthesisUtterance(txt); Object.assign(u, o); speechSynthesis.speak(u); };
+      const voices = speechSynthesis.getVoices();
+      const v = voices.find((x) => /en(-|_)US/i.test(x.lang)) || voices.find((x) => /^en/i.test(x.lang)) || voices[0];
+      speechSynthesis.cancel();
+      const vol = Math.min(1, (this.baseMaster ?? 0.8) * 1.2);
+      say('HEAD SHOT!', { voice: v, lang: v?.lang || 'en-US', pitch: 1.9, rate: 1.15, volume: vol });
+      say('uhuuuuu!', { voice: v, lang: v?.lang || 'en-US', pitch: 2, rate: 0.75, volume: vol });
+    } catch { // sem síntese de fala: jingle mais longo
+      [1568, 1319, 1760].forEach((f, i) => this.tone(out, t + 0.25 + i * 0.12, 0.25, { type: 'sawtooth', freq: f, gain: 0.06 }));
+    }
   }
 
   startAmbient() {

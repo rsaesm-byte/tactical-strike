@@ -1,0 +1,119 @@
+// EconomyManager — regras puras de dinheiro e compra (estilo competitivo). Testável em Node.
+import { WEAPONS, GRENADES, ECONOMY } from '../core/config.js';
+import { WeaponState } from '../weapons/weapon_state.js';
+
+export const KIT_PRICE = 400;
+
+export function itemInfo(id) {
+  if (WEAPONS[id]) return { type: 'weapon', id, name: WEAPONS[id].name, price: WEAPONS[id].price, def: WEAPONS[id] };
+  if (GRENADES[id]) return { type: 'grenade', id, name: GRENADES[id].name, price: GRENADES[id].price, def: GRENADES[id] };
+  if (id === 'vest') return { type: 'armor', id, name: 'Colete', price: ECONOMY.vest };
+  if (id === 'vestHelmet') return { type: 'armor', id, name: 'Colete + Capacete', price: ECONOMY.vestHelmet };
+  if (id === 'kit') return { type: 'kit', id, name: 'Kit de desarme', price: KIT_PRICE };
+  return null;
+}
+
+export function grenadeCount(a) { return a.grenades.length; }
+
+// Preço efetivo (capacete só custa a diferença se já tem colete cheio)
+export function effectivePrice(a, id) {
+  const info = itemInfo(id); if (!info) return Infinity;
+  if (id === 'vestHelmet' && a.armor >= 100 && !a.helmet) return ECONOMY.helmetOnly;
+  return info.price;
+}
+
+// Retorna null se pode comprar, ou o motivo
+export function cannotBuy(a, id) {
+  const info = itemInfo(id); if (!info) return 'Item inválido';
+  if (info.type === 'kit') { if (a.team !== 'def') return 'Só Contra-Terroristas'; if (a.hasKit) return 'Já possui'; }
+  if (info.type === 'armor') {
+    if (id === 'vest' && a.armor >= 100) return 'Já possui';
+    if (id === 'vestHelmet' && a.armor >= 100 && a.helmet) return 'Já possui';
+  }
+  if (info.type === 'grenade') {
+    if (a.grenades.length >= ECONOMY.maxGrenades) return 'Limite de granadas';
+    if (a.grenades.filter((g) => g === id).length >= info.def.maxEach) return 'Limite deste tipo';
+  }
+  if (info.type === 'weapon') {
+    const cur = a.inventory[info.def.slot];
+    if (cur && cur.def.id === id && cur.mag === cur.def.magSize) return 'Já possui';
+  }
+  if (a.money < effectivePrice(a, id)) return 'Dinheiro insuficiente';
+  return null;
+}
+
+// Executa a compra. Retorna {ok, reason, dropped} — dropped = arma substituída (vai para o chão).
+export function buy(a, id) {
+  const reason = cannotBuy(a, id); if (reason) return { ok: false, reason };
+  const info = itemInfo(id), price = effectivePrice(a, id);
+  a.money -= price;
+  let dropped = null;
+  if (info.type === 'weapon') {
+    const slot = info.def.slot;
+    if (a.inventory[slot]) dropped = a.inventory[slot];
+    a.inventory[slot] = new WeaponState(info.def);
+    a.switchTo(slot);
+  } else if (info.type === 'grenade') a.grenades.push(id);
+  else if (info.type === 'armor') { a.armor = 100; if (id === 'vestHelmet') a.helmet = true; }
+  else if (info.type === 'kit') a.hasKit = true;
+  (a.boughtThisRound ||= []).push(id);
+  return { ok: true, dropped };
+}
+
+export class EconomyManager {
+  constructor(opts = {}) { this.o = { ...ECONOMY, ...opts }; this.lossStreak = { atk: 0, def: 0 }; }
+  clamp(a) { a.money = Math.max(0, Math.min(this.o.max, a.money)); }
+  startMoney() { return this.o.infinite ? this.o.max : this.o.start; }
+  killReward(killer, victim, weaponId) {
+    if (killer.team === victim.team) { killer.money -= 300; this.clamp(killer); return -300; }
+    const r = (WEAPONS[weaponId] || GRENADES[weaponId])?.killReward ?? 300;
+    killer.money += r; this.clamp(killer); return r;
+  }
+  // fim de round: vencedores ganham; perdedores ganham bônus crescente por derrotas seguidas
+  roundEnd(actors, winner, { planted = false } = {}) {
+    const loser = winner === 'atk' ? 'def' : 'atk';
+    this.lossStreak[winner] = 0; this.lossStreak[loser] = Math.min(4, this.lossStreak[loser] + 1);
+    const lossPay = Math.min(this.o.lossMax, this.o.lossBase + this.o.lossStep * (this.lossStreak[loser] - 1));
+    const out = {};
+    for (const a of actors) {
+      let v = a.team === winner ? this.o.winReward : lossPay;
+      if (a.team === 'atk' && planted && winner === 'def') v += 800; // bônus de plantar
+      if (this.o.infinite) v = this.o.max;
+      a.money += v; this.clamp(a); out[a.id] = v;
+    }
+    return out;
+  }
+  objectiveReward(a, kind) { const v = kind === 'plant' ? 300 : kind === 'defuse' ? 300 : 0; a.money += v; this.clamp(a); return v; }
+}
+
+// Decisão de compra dos bots (pura): retorna lista de ids em ordem de prioridade
+export function botShoppingList(bot, { round, teamAvgMoney }) {
+  const m = bot.money, prefer = bot.pers?.prefer, side = bot.team, list = [];
+  const hasPrimary = !!bot.inventory[1];
+  const fullBuy = m >= 3900 || (m >= 3000 && hasPrimary);
+  const pistolRound = round === 1 || (round === 13);
+  if (pistolRound) {
+    if (Math.random() < 0.5) list.push('vest'); else list.push(Math.random() < 0.5 ? 'p9' : 'mpistol', 'flash');
+    return list;
+  }
+  if (!hasPrimary && !fullBuy && teamAvgMoney < 3000 && m < 2500) {
+    // economia: pistola melhor ou colete; às vezes força compra com SMG
+    if (m >= 1700 && Math.random() < 0.35) list.push('smg_u45', 'vest');
+    else if (m >= 700 && Math.random() < 0.5) list.push(Math.random() < 0.6 ? 'magnum' : 'p9');
+    if (m >= 1400) list.push('vest');
+    return list;
+  }
+  if (!hasPrimary) {
+    if (prefer === 'sniper' && m >= 4750 + 650) list.push('sniper');
+    else if (prefer === 'sniper' && m >= 1700) list.push('scout');
+    else if (m >= 5200 + 1000 && Math.random() < 0.06) list.push('lmg');
+    else if (m >= 2900 + 1000) list.push(side === 'atk' ? (Math.random() < 0.7 ? 'k47' : 'rifle') : (Math.random() < 0.6 ? 'rifle' : Math.random() < 0.5 ? 'g3' : 'k47'));
+    else if (m >= 2050 + 650) list.push(Math.random() < 0.5 ? 'f2' : 'smg_k90');
+    else if (m >= 1250) list.push(['smg_v9', 'smg_u45', 'shot_s12'][(Math.random() * 3) | 0]);
+  }
+  list.push('vestHelmet');
+  if (side === 'def') list.push('kit');
+  const nades = bot.persId === 'suporte' || bot.persId === 'lider' ? ['smoke', 'flash', 'he', 'molotov'] : ['flash', 'he', 'smoke', 'molotov', 'flash'];
+  for (const n of nades) list.push(n);
+  return list;
+}

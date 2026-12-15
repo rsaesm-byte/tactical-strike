@@ -40,11 +40,12 @@
   </div>
   <div class="menu-right">
     <section class="panel" id="panel-play">
-      <h2>Partida clássica · Eliminação</h2>
-      <p class="muted">Mapa: <b>Desert Compound</b> · rounds de eliminação contra bots</p>
+      <h2>Partida clássica</h2>
+      <p class="muted">Mapa: <b>Desert Compound</b> · bombsites A e B · compra de armas com B</p>
       <div class="grid2">
-        <label>Seu lado<select id="m-team"><option value="atk">Atacantes (oeste)</option><option value="def">Defensores (leste)</option></select></label>
-        <label>Arma principal inicial<select id="m-primary"><option value="rifle">AR-7 Vanguard (fuzil)</option><option value="sniper">LR-50 Longbow (sniper)</option></select></label>
+        <label>Seu time<select id="m-team"><option value="atk">Terroristas (plantam a bomba)</option><option value="def">Contra-Terroristas (defendem)</option></select></label>
+        <label>Modo<select id="m-mode"><option value="bomb">Bomba (plantar e desarmar)</option><option value="elim">Só eliminação</option></select></label>
+        <label>Economia<select id="m-eco"><option value="comp">Competitiva ($800 inicial)</option><option value="infinite">Dinheiro infinito</option></select></label>
         <label>Aliados (bots)<input id="m-allies" type="range" min="0" max="6" value="4"><output></output></label>
         <label>Adversários<input id="m-enemies" type="range" min="1" max="7" value="5"><output></output></label>
         <label>Dificuldade dos adversários<select id="m-diff-enemy"></select></label>
@@ -114,7 +115,7 @@
         <div><b>WASD</b> mover</div><div><b>Mouse</b> mirar</div><div><b>Botão esq.</b> atirar</div><div><b>Botão dir.</b> luneta (sniper)</div>
         <div><b>Shift</b> andar em silêncio</div><div><b>Ctrl</b> agachar</div><div><b>Espaço</b> pular</div><div><b>R</b> recarregar</div>
         <div><b>1 / 2 / 3</b> primária / pistola / faca</div><div><b>Q</b> última arma</div><div><b>Scroll</b> trocar arma</div><div><b>F</b> inspecionar</div>
-        <div><b>B</b> escolher arma (no início do round)</div><div><b>TAB</b> placar</div><div><b>ESC</b> pausar</div><div><b>Clique</b> trocar de aliado (espectador)</div>
+        <div><b>B</b> menu de compra</div><div><b>4</b> granadas (aperte de novo p/ trocar)</div><div><b>E</b> plantar / desarmar / pegar arma</div><div><b>G</b> soltar arma</div><div><b>TAB</b> placar</div><div><b>ESC</b> pausar</div><div><b>Clique</b> trocar de aliado (espectador)</div>
       </div>
       <p class="muted">No celular: analógico à esquerda, arraste o lado direito para mirar, botões na tela. Gire o celular na horizontal.</p>
     </section>
@@ -137,7 +138,7 @@
   <div id="damage-vignette"></div>
   <div id="dmg-dirs"></div>
   <div id="top-bar">
-    <div class="team-score atk"><span id="score-atk">0</span><small id="alive-atk"></small></div>
+    <div class="team-score atk" title="Terroristas"><span id="score-atk">0</span><small id="alive-atk"></small></div>
     <div class="round-box"><div id="round-timer">1:55</div><div id="round-label">ROUND 1</div></div>
     <div class="team-score def"><small id="alive-def"></small><span id="score-def">0</span></div>
   </div>
@@ -150,14 +151,11 @@
   <div id="reload-bar"><div></div></div>
   <div id="fps"></div>
   <div id="spectate"></div>
-  <div id="buy-menu">
-    <h3>Escolha sua arma principal</h3>
-    <div class="buy-items">
-      <button data-buy="rifle"><b>1</b> AR-7 Vanguard<small>Fuzil automático · 30/90</small><span class="bars" data-w="rifle"></span></button>
-      <button data-buy="sniper"><b>2</b> LR-50 Longbow<small>Rifle de precisão · luneta</small><span class="bars" data-w="sniper"></span></button>
-    </div>
-    <p class="muted">Disponível só no início do round. Economia completa chega na Fase 05.</p>
-  </div>
+  <div id="buy-menu"></div>
+  <div id="money-box"><span id="money">$ 800</span><small id="money-delta"></small></div>
+  <div id="bomb-icon" title="Você está com a bomba">💣</div>
+  <div id="progress"><span id="progress-label"></span><div><i></i></div></div>
+  <canvas id="toon" width="300" height="300"></canvas>
   <div id="scoreboard"></div>
 </div>
 
@@ -178,7 +176,9 @@
   <button data-act="crouch" class="t-btn t-crouch">⤓</button>
   <button data-act="reload" class="t-btn t-reload">R</button>
   <button data-act="switch" class="t-btn t-switch">⇄</button>
-  <button data-act="buy" class="t-btn t-buy">B</button>
+  <button data-act="buy" class="t-btn t-buy">$</button>
+  <button data-act="use" class="t-btn t-use">E</button>
+  <button data-act="nade" class="t-btn t-nade">✹</button>
   <button data-act="score" class="t-btn t-score">☰</button>
   <button data-act="pause" class="t-btn t-pause">❚❚</button>
 </div>

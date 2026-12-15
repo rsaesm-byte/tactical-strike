@@ -29,6 +29,8 @@ export class WeaponState {
   // Retorna true se disparou. pressedThisFrame = clique novo (armas semiautomáticas).
   tryFire(pressedThisFrame) {
     if (!this.def.auto && !pressedThisFrame) return false;
+    // escopeta: atirar interrompe a recarga cartucho a cartucho
+    if (this.def.perShellReload && this.reloading > 0 && this.mag > 0) this.reloading = 0;
     if (!this.canFire()) return false;
     this.cooldown = 60 / this.def.rpm;
     if (!this.isMelee) {
@@ -78,9 +80,14 @@ export class WeaponState {
       this.reloading -= dt;
       if (this.reloading <= 0) {
         this.reloading = 0;
-        const need = this.def.magSize - this.mag;
-        const take = Math.min(need, this.reserve);
-        this.mag += take; this.reserve -= take;
+        if (this.def.perShellReload) { // um cartucho por vez; continua até encher
+          if (this.reserve > 0 && this.mag < this.def.magSize) { this.mag++; this.reserve--; this.shellsLoaded = (this.shellsLoaded || 0) + 1; }
+          if (this.reserve > 0 && this.mag < this.def.magSize) this.reloading = this.def.reloadTime;
+        } else {
+          const need = this.def.magSize - this.mag;
+          const take = Math.min(need, this.reserve);
+          this.mag += take; this.reserve -= take;
+        }
       }
     }
     // recuperação da dispersão e reset do padrão quando para de atirar
@@ -91,4 +98,22 @@ export class WeaponState {
       if (this.sinceShot > 0.35) this.shotsFired = 0;
     }
   }
+}
+
+// Granada na mão (slot 4): mesma interface básica de WeaponState para o resto do jogo.
+export class GrenadeWeapon {
+  constructor(g) {
+    this.def = { id: g.id, name: g.name, category: 'grenade', slot: 4, moveSpeed: 1.0, equipTime: 0.45, grenade: g, magSize: 1, reloadTime: 0, auto: false, rpm: 60 };
+    this.mag = 1; this.reserve = 0; this.cooldown = 0; this.reloading = 0; this.equipping = 0; this.shotsFired = 0; this.sinceShot = 99; this.spread = 0;
+    this.pinPulled = false; this.throwT = 0;
+  }
+  get isMelee() { return false; }
+  get busy() { return this.equipping > 0 || this.throwT > 0; }
+  equip() { this.equipping = this.def.equipTime; this.pinPulled = false; this.throwT = 0; }
+  canFire() { return !this.busy && this.mag > 0; }
+  tryFire() { return false; }
+  currentSpread() { return 0; }
+  recoilKick() { return { pitch: 0, yaw: 0 }; }
+  startReload() { return false; }
+  update(dt) { this.sinceShot += dt; if (this.equipping > 0) this.equipping = Math.max(0, this.equipping - dt); if (this.throwT > 0) this.throwT = Math.max(0, this.throwT - dt); }
 }

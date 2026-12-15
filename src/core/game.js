@@ -2,7 +2,13 @@
 import * as THREE from 'three';
 import { World } from './world.js';
 import { RoundManager } from './round_manager.js';
-import { WEAPONS, DIFFICULTIES, PERSONALITIES, BOT_NAMES, MODE_DEFAULTS } from './config.js';
+import { WEAPONS, GRENADES, ECONOMY, DIFFICULTIES, PERSONALITIES, BOT_NAMES, MODE_DEFAULTS } from './config.js';
+import { EconomyManager, buy, botShoppingList } from '../combat/economy.js';
+import { GrenadeSystem, solveThrowPitch } from '../weapons/grenades.js';
+import { BombSystem, inSite } from './bomb.js';
+import { buildWeaponModel } from '../weapons/weapon_models.js';
+import { flattenMerge } from './merge.js';
+import { BuyMenu } from '../ui/buymenu.js';
 import { defineDesertCompound } from '../maps/desert_compound.js';
 import { buildMap } from '../maps/map_builder.js';
 import { getMaterialTextures } from '../maps/textures.js';
@@ -15,13 +21,14 @@ import { EffectsManager } from '../effects/effects.js';
 import { BLOOD_LEVELS } from '../settings/settings.js';
 
 const ROUTES = {
-  norte: ['Rua Norte', 'Beco 2', 'Rua Norte Leste', 'Beco 3', 'Caixas Leste', 'Portão Leste'],
-  meio: ['Caixas Oeste', 'Mercado', 'Caixas Leste', 'Portão Leste'],
-  sul: ['Mureta Oeste', 'Pátio Sul', 'Mureta Leste', 'Caixas Leste', 'Portão Leste'],
-  flancoNorte: ['Beco 1', 'Travessa Norte', 'Beco 3', 'Portão Leste'],
-  flancoSul: ['Travessa Sul', 'Travessa Sul Leste', 'Mureta Leste', 'Portão Leste'],
+  norte: ['Rua Norte', 'Beco 2', 'Rua Norte Leste', 'Beco 3', 'Bomb A'],
+  meioA: ['Caixas Oeste', 'Mercado', 'Caixas Leste', 'Bomb A'],
+  meioB: ['Caixas Oeste', 'Mercado', 'Mureta Leste', 'Bomb B'],
+  sul: ['Mureta Oeste', 'Pátio Sul', 'Mureta Leste', 'Bomb B'],
+  flancoNorte: ['Beco 1', 'Travessa Norte', 'Beco 3', 'Bomb A'],
+  flancoSul: ['Travessa Sul', 'Travessa Sul Leste', 'Bomb B'],
 };
-const HOLDS = ['Caixas Leste', 'Mureta Leste', 'Rua Norte Leste', 'Mercado', 'Beco 3', 'Portão Leste', 'Pátio Sul'];
+const HOLDS = { A: ['Bomb A', 'Caixas Leste', 'Rua Norte Leste', 'Beco 3'], B: ['Bomb B', 'Mureta Leste', 'Travessa Sul Leste', 'Pátio Sul'], mid: ['Mercado', 'Portão Leste'] };
 
 export class Game {
   constructor({ canvas, settings, stats, audio, input, hud }) {
@@ -29,6 +36,7 @@ export class Game {
     this.time = 0; this.running = false; this.paused = false; this.actors = []; this.bots = [];
     this.blackboard = { atk: new Blackboard(), def: new Blackboard() };
     this.tmp = new THREE.Vector3(); this.spectating = null; this.playerBlind = 0;
+    this.WEAPONS = WEAPONS; this.pickups = []; this.minimapPings = []; this.lastShotAt = new Map(); this.buyTimeLeft = 0;
   }
 
   // ---------- Inicialização ----------
@@ -129,7 +137,12 @@ export class Game {
 
   // ---------- Partida ----------
   startMatch(cfg) {
-    this.cfg = { ...MODE_DEFAULTS, ...cfg };
+    this.cfg = { ...MODE_DEFAULTS, mode: 'bomb', economy: 'comp', ...cfg };
+    this.economy = new EconomyManager({ infinite: this.cfg.economy === 'infinite' });
+    this.grenades?.reset(); this.grenades = new GrenadeSystem(this);
+    this.bomb?.model.removeFromParent(); this.bomb = new BombSystem(this, this.mapDef.sites);
+    this.buyMenu ||= new BuyMenu(this); this.closeBuyMenu();
+    for (const pk of this.pickups) pk.mesh.removeFromParent(); this.pickups = [];
     for (const b of this.bots) this.scene.remove(b.model.root);
     if (this.player) this.viewScene.remove(this.player.viewRoot);
     this.actors = []; this.bots = [];
@@ -151,10 +164,12 @@ export class Game {
     for (let i = 0; i < cfg.allies; i++) mkBot(cfg.team, cfg.diffAlly, i);
     for (let i = 0; i < cfg.enemies; i++) mkBot(enemyTeam, cfg.diffEnemy, i);
 
+    for (const a of this.actors) a.money = this.economy.startMoney();
     this.applyGraphics();
-    this.rounds = new RoundManager({ roundsToWin: cfg.roundsToWin, roundTime: cfg.roundTime, freezeTime: this.cfg.freezeTime, roundEndDelay: this.cfg.roundEndDelay });
+    this.rounds = new RoundManager({ roundsToWin: cfg.roundsToWin, roundTime: cfg.roundTime, freezeTime: this.cfg.freezeTime, roundEndDelay: this.cfg.roundEndDelay, bomb: this.cfg.mode === 'bomb' });
+    this.rounds.on('bombPlanted', () => this.onBombEvent('plantedRound'));
     this.rounds.on('roundPrepare', () => this.prepareRound());
-    this.rounds.on('roundStart', () => { this.audio.ui('roundStart'); this.hud.message('Valendo!', '', 1.2); this.hud.showBuy(false); this.buyOpen = false; });
+    this.rounds.on('roundStart', () => { this.audio.ui('roundStart'); this.hud.message('Valendo!', this.cfg.mode === 'bomb' ? (this.player.team === 'atk' ? 'Plante a bomba no A ou no B' : 'Defenda os bombsites A e B') : '', 1.6); });
     this.rounds.on('roundEnd', (e) => this.onRoundEnd(e));
     this.rounds.on('matchOver', (e) => this.onMatchOver(e));
     this.matchStats = { kills: 0, deaths: 0, start: this.time };
@@ -167,35 +182,96 @@ export class Game {
     const sp = this.mapDef.spawns, idx = { atk: 0, def: 0 };
     const shuffled = { atk: [...sp.atk].sort(() => Math.random() - 0.5), def: [...sp.def].sort(() => Math.random() - 0.5) };
     this.effects.clearTransient(); this.effects.clearDecals();
-    this.blackboard.atk.clear(); this.blackboard.def.clear();
+    this.grenades.reset(); this.bomb.reset(); this.closeBuyMenu();
+    for (const pk of this.pickups) pk.mesh.removeFromParent(); this.pickups = [];
+    this.blackboard.atk.clear(); this.blackboard.def.clear(); this.minimapPings = []; this.lastShotAt.clear();
     this.nav.cost.fill(1);
-    const plans = Object.keys(ROUTES), mainPlan = plans[(Math.random() * 3) | 0];
-    let holdI = (Math.random() * HOLDS.length) | 0;
+    const plans = Object.keys(ROUTES), mainPlan = plans[(Math.random() * plans.length) | 0];
+    this.targetSite = ROUTES[mainPlan].at(-1) === 'Bomb A' ? 'A' : 'B';
+    const holdKeys = ['A', 'B', 'A', 'B', 'mid']; let holdI = 0;
     for (const a of this.actors) {
       const [x, z] = shuffled[a.team][idx[a.team]++ % shuffled[a.team].length];
       a.x = x + (Math.random() - 0.5) * 0.4; a.z = z + (Math.random() - 0.5) * 0.4; a.y = 0;
       a.yaw = a.team === 'atk' ? -Math.PI / 2 : Math.PI / 2; a.pitch = 0;
-      a.resetForRound(this.cfg.startHealth, this.cfg.startArmor);
+      a.resetForRound(this.cfg.startHealth, 0); a.hasBomb = false; a.blindT = 0;
+      if (this.cfg.economy === 'infinite') a.money = ECONOMY.max;
       if (a.isBot) {
-        const prefer = a.pers.prefer === 'sniper' && Math.random() < 0.85 ? 'sniper' : (Math.random() < 0.08 ? 'sniper' : 'rifle');
-        a.givePrimary(prefer); a.inventory[1].equipping = 0;
+        this.botBuy(a);
         a.routeName = Math.random() < 0.35 + a.diff.coordination * 0.5 ? mainPlan : plans[(Math.random() * plans.length) | 0];
-        a.routeIdx = 0; a.holdWp = HOLDS[holdI++ % HOLDS.length]; a.holdUntil = 25 + Math.random() * 30 * (1 - a.aggression);
+        a.routeIdx = 0; const hk = holdKeys[holdI++ % holdKeys.length]; const list = HOLDS[hk]; a.holdWp = list[(Math.random() * list.length) | 0];
+        a.holdUntil = 25 + Math.random() * 30 * (1 - a.aggression);
         a.onRoundStart(this);
         a.model.reset(); a.model.root.visible = true; a.model.setWeapon(a.weapon.def.id);
-      } else {
-        a.givePrimary(this.settings.data.lastPrimary || this.cfg.primary || 'rifle'); a.inventory[1].equipping = 0;
-        a.showWeapon();
-      }
+      } else a.showWeapon();
     }
-    this.spectating = null; this.playerBlind = 0;
-    this.hud.message(`Round ${this.rounds.round}`, `Prepare-se · ${this.player.team === 'atk' ? 'ataque pelo oeste' : 'defenda o leste'} · B para escolher arma`, this.cfg.freezeTime - 0.5);
+    // bomba para um Terrorista aleatório
+    if (this.cfg.mode === 'bomb') { const ts = this.actors.filter((a) => a.team === 'atk'); if (ts.length) this.bomb.assign(ts[(Math.random() * ts.length) | 0]); }
+    this.buyTimeLeft = this.cfg.freezeTime + ECONOMY.buyTime;
+    this.spectating = null; this.playerBlind = 0; this.deathCam = null;
+    const p = this.player;
+    this.hud.message(`Round ${this.rounds.round}`, `${p.team === 'atk' ? 'Terroristas' : 'Contra-Terroristas'} · $${p.money} · aperte B para comprar${p.hasBomb ? ' · você está com a bomba' : ''}`, this.cfg.freezeTime - 0.5);
     this.audio.ui('click');
+  }
+
+  // ---------- Compra ----------
+  canBuyNow() { return this.player.alive && (this.cfg.economy === 'infinite' ? this.rounds.phase !== 'end' : this.buyTimeLeft > 0) && this.rounds.phase !== 'over'; }
+  openBuyMenu() {
+    if (!this.canBuyNow()) { this.hud.message('', 'O tempo de compra acabou', 1.2); return; }
+    this.buyMenu.open(); this.buyOpen = true; if (document.pointerLockElement) document.exitPointerLock();
+  }
+  closeBuyMenu() { this.buyMenu?.close(); this.buyOpen = false; if (this.running && !this.input.isTouch && this.input.enabled && !document.pointerLockElement && !this.paused) this.input.requestLock(); }
+  playerBuy(id) {
+    const p = this.player; if (!this.canBuyNow()) { this.buyMenu.flash('Tempo de compra encerrado', false); return; }
+    const r = buy(p, id);
+    if (!r.ok) { this.buyMenu.flash(r.reason, false); this.audio.ui('lose'); return; }
+    if (r.dropped && r.dropped.def.id !== 'pistol') this.spawnPickup(r.dropped, p.x - Math.sin(p.yaw) * 0.8, p.z - Math.cos(p.yaw) * 0.8);
+    p.lastBuy = [...(p.boughtThisRound || [])];
+    this.settings.set('lastBuy', p.lastBuy);
+    if (p.inventory[p.slot]) p.inventory[p.slot].equipping = Math.min(p.inventory[p.slot].equipping, 0.3);
+    p.showWeapon(); this.audio.ui('click'); this.buyMenu.flash(`Comprado: ${r.name || id}`, true); this.buyMenu.render();
+  }
+  rebuy() { const list = this.settings.data.lastBuy || []; for (const id of list) { const r = buy(this.player, id); if (r.ok && r.dropped && r.dropped.def.id !== 'pistol') this.spawnPickup(r.dropped, this.player.x, this.player.z); } this.player.showWeapon(); this.buyMenu.render(); this.audio.ui('click'); }
+  botBuy(b) {
+    const team = this.actors.filter((a) => a.team === b.team), avg = team.reduce((s, a) => s + a.money, 0) / team.length;
+    for (const id of botShoppingList(b, { round: this.rounds.round, teamAvgMoney: avg })) buy(b, id);
+    if (b.inventory[1]) b.switchTo(1); else b.switchTo(2);
+    if (b.weapon) b.weapon.equipping = 0;
+  }
+
+  // ---------- Armas no chão ----------
+  spawnPickup(ws, x, z, mesh) {
+    if (!mesh) { mesh = buildWeaponModel(ws.def.id).group; flattenMerge(mesh); mesh.position.set(x, 0.04, z); mesh.rotation.set(0, Math.random() * 6, Math.PI / 2); this.scene.add(mesh); }
+    this.pickups.push({ ws, x, z, mesh, t: this.time });
+  }
+  tryPickup(a, pressE) {
+    for (let i = 0; i < this.pickups.length; i++) {
+      const pk = this.pickups[i]; if (this.time - pk.t < 0.6) continue;
+      const slot = pk.ws.def.slot, d = Math.hypot(pk.x - a.x, pk.z - a.z);
+      if (d > (pressE ? 1.8 : 0.9)) continue;
+      if (!pressE && a.inventory[slot]) continue;            // passar por cima só pega se o slot está vazio
+      if (a.inventory[slot]) { const old = a.inventory[slot]; this.spawnPickup(old, a.x, a.z); }
+      a.inventory[slot] = pk.ws; pk.ws.equipping = 0; a.switchTo(slot);
+      pk.mesh.removeFromParent(); this.pickups.splice(i, 1);
+      if (a === this.player) { a.showWeapon(); this.audio.reload('switch', null, true, 0.4); } else a.model.setWeapon(a.weapon.def.id);
+      return true;
+    }
+    return false;
+  }
+  dropWeapon(a) {
+    if (a.slot === 3 && a.hasBomb) { this.bomb.drop(a); return; }
+    if (a.slot !== 1 && a.slot !== 2) return;
+    const ws = a.inventory[a.slot]; if (!ws) return;
+    a.inventory[a.slot] = null; this.spawnPickup(ws, a.x - Math.sin(a.yaw) * 1.0, a.z - Math.cos(a.yaw) * 1.0);
+    a.switchTo(a.inventory[1] ? 1 : a.inventory[2] ? 2 : 3); if (a === this.player) a.showWeapon();
   }
 
   onRoundEnd(e) {
     const mine = e.winner === this.player.team;
-    this.hud.message(mine ? 'Round vencido' : 'Round perdido', e.reason, this.cfg.roundEndDelay - 0.5);
+    if (e.kind === 'explode') this.bomb.explode();
+    this.bomb.planting = null; this.bomb.defusing = null;
+    const pay = this.economy.roundEnd(this.actors, e.winner, { planted: e.planted });
+    this.hud.money(this.player.money, pay[this.player.id]);
+    this.hud.message(mine ? 'Round vencido' : 'Round perdido', `${e.reason} · +$${pay[this.player.id]}`, this.cfg.roundEndDelay - 0.5);
     this.audio.ui(mine ? 'win' : 'lose');
     for (const a of this.actors) if (a.alive && a.team === e.winner) a.score += 1;
   }
@@ -215,19 +291,111 @@ export class Game {
     const elapsed = this.cfg.roundTime - this.rounds.timer;
     const jit = () => (Math.random() - 0.5) * 3;
     if (bot.team === 'atk') {
-      const route = ROUTES[bot.routeName] || ROUTES.meio;
+      const route = ROUTES[bot.routeName] || ROUTES.meioA;
       let w = wp(route[bot.routeIdx]);
       if (Math.hypot(w.x - bot.x, w.z - bot.z) < 4 && bot.routeIdx < route.length - 1) { bot.routeIdx++; w = wp(route[bot.routeIdx]); }
-      if (bot.routeIdx === route.length - 1 && Math.hypot(w.x - bot.x, w.z - bot.z) < 4) return [36 + Math.random() * 6, (Math.random() - 0.5) * 16];
+      if (bot.routeIdx === route.length - 1 && Math.hypot(w.x - bot.x, w.z - bot.z) < 4) {
+        if (this.cfg.mode === 'bomb') return [w.x + jit() * 2, w.z + jit() * 2];
+        return [36 + Math.random() * 6, (Math.random() - 0.5) * 16];
+      }
       return [w.x + jit(), w.z + jit()];
     }
-    if (elapsed < bot.holdUntil) { const w = wp(bot.holdWp); return [w.x + jit(), w.z + jit()]; }
+    if (this.cfg.mode === 'bomb' || elapsed < bot.holdUntil) { const w = wp(bot.holdWp); return [w.x + jit(), w.z + jit()]; }
     // defensores partem para caçar após segurar posição
     const route = [...(ROUTES[bot.routeName] || ROUTES.meio)].reverse();
     bot.defIdx ??= 0;
     let w = wp(route[Math.min(bot.defIdx, route.length - 1)]);
     if (Math.hypot(w.x - bot.x, w.z - bot.z) < 4) { bot.defIdx++; if (bot.defIdx >= route.length) return [-36 - Math.random() * 6, (Math.random() - 0.5) * 16]; w = wp(route[bot.defIdx]); }
     return [w.x + jit(), w.z + jit()];
+  }
+
+  // bombsite alvo do portador: o do plano da equipe (ou o mais próximo)
+  bombTargetSite(bot) {
+    const route = ROUTES[bot.routeName]; const name = route ? route.at(-1).slice(-1) : this.targetSite;
+    return this.mapDef.sites.find((s) => s.name === name) || this.mapDef.sites[0];
+  }
+  isNearestToBomb(bot) {
+    const d = this.bomb.dropped; if (!d) return false;
+    let best = null, bd = Infinity;
+    for (const a of this.actors) if (a.alive && a.team === 'atk' && a.isBot) { const dd = Math.hypot(a.x - d.x, a.z - d.z); if (dd < bd) { bd = dd; best = a; } }
+    return best === bot;
+  }
+  isBlinded(a) { return (a.blindT || 0) > 0; }
+  smokeBlocks(ax, ay, az, bx, by, bz) { return this.grenades?.smokeBlocks(ax, ay, az, bx, by, bz); }
+  pingMinimap(x, z, team) { if (team !== this.player.team) { this.minimapPings.push({ x, z, t: this.time }); if (this.minimapPings.length > 30) this.minimapPings.shift(); } }
+
+  // eventos da bomba: rádio, mensagens, recompensas
+  onBombEvent(kind, actor, site) {
+    const p = this.player;
+    if (kind === 'planted') {
+      this.economy.objectiveReward(actor, 'plant'); this.hud.message('Bomba plantada', `Bombsite ${site?.name || ''} · ${p.team === 'def' ? 'desarme em 40 s!' : 'proteja a bomba'}`, 2.5);
+      this.audio.ui('roundStart'); if (actor === p) this.hud.money(p.money, 300);
+      for (const b of this.bots) if (b.team === 'def') b.decT = 0;
+    }
+    if (kind === 'defused') { this.economy.objectiveReward(actor, 'defuse'); if (actor === p) this.hud.money(p.money, 300); }
+    if (kind === 'dropped' && p.team === 'atk') this.hud.radio(actor.name, 'Derrubei a bomba!', 'atk');
+    if (kind === 'pickup' && p.team === 'atk' && actor !== p) this.hud.radio(actor.name, 'Peguei a bomba.', 'atk');
+    if (kind === 'pickup' && actor === p) this.hud.message('', 'Você pegou a bomba', 1.5);
+  }
+
+  // ---------- Granadas ----------
+  throwGrenade(a, strong = true) {
+    const w = a.inventory[4]; if (!w) return false;
+    const type = w.def.grenade.id, d = this.aimDir(a);
+    const pitchBoost = strong ? 0.12 : 0.05, pitch = a.pitch + pitchBoost;
+    const dx = -Math.sin(a.yaw) * Math.cos(pitch), dy = Math.sin(pitch), dz = -Math.cos(a.yaw) * Math.cos(pitch);
+    const ox = a.x + d.x * 0.4, oy = a.eyeY - (strong ? 0.05 : 0.4), oz = a.z + d.z * 0.4;
+    this.grenades.throw(a, type, ox, oy, oz, dx, dy, dz, strong ? 15 : 7);
+    a.consumeGrenade();
+    if (a === this.player) { this.audio.throwWhoosh(); } else { a.model.kick(); }
+    return true;
+  }
+
+  // IA: decide arremessar granada (tipo, alvo) de forma justa (só sobre o que sabe)
+  botConsiderGrenade(bot, info) {
+    if (!bot.grenades.length || this.rounds.phase !== 'live' || bot.target || bot.blindT > 0) return;
+    if (this.time - (bot.lastNadeT || -99) < 6 || Math.random() > 0.35 + bot.diff.coordination * 0.3) return;
+    const has = (t) => bot.grenades.includes(t);
+    let type = null, tx, tz;
+    if (info && this.time - info.t < 5) {
+      const d = Math.hypot(info.x - bot.x, info.z - bot.z);
+      if (d > 6 && d < 28) {
+        if (has('he') && Math.random() < 0.6) type = 'he';
+        else if (has('molotov') && Math.random() < 0.6) type = 'molotov';
+        else if (has('flash') && bot.state === 'hunt') type = 'flash';
+        tx = info.x; tz = info.z;
+      }
+    }
+    // fumaça: Terroristas cobrindo a entrada do bombsite; CT para atrasar o ataque
+    if (!type && has('smoke') && this.cfg.mode === 'bomb' && bot.team === 'atk' && !this.rounds.bombPlanted) {
+      const site = this.bombTargetSite(bot), d = Math.hypot(site.x - bot.x, site.z - bot.z);
+      if (d > 8 && d < 20) { type = 'smoke'; tx = site.x + 4; tz = site.z + (Math.random() - 0.5) * 4; }
+    }
+    if (!type && has('decoy') && Math.random() < 0.2) { type = 'decoy'; tx = bot.x + (Math.random() - 0.5) * 16; tz = bot.z + (Math.random() - 0.5) * 16; }
+    if (!type) return;
+    const dist = Math.hypot(tx - bot.x, tz - bot.z);
+    // linha de arremesso livre até perto do alvo (senão a granada volta na cara)
+    const dirx = (tx - bot.x) / dist, dirz = (tz - bot.z) / dist;
+    if (!this.world.lineOfSight(bot.x, bot.eyeY, bot.z, bot.x + dirx * Math.min(dist, 6), bot.eyeY + 1.2, bot.z + dirz * Math.min(dist, 6))) return;
+    bot.grenadeIdx = bot.grenades.indexOf(type); bot.refreshGrenadeSlot();
+    const pitch = solveThrowPitch(dist * 0.9, -bot.eyeY, 15) - 0.12 + (Math.random() - 0.5) * 0.06 * (1 + bot.diff.mistakes * 6);
+    const yaw0 = bot.yaw, p0 = bot.pitch; bot.yaw = Math.atan2(-dirx, -dirz); bot.pitch = pitch;
+    this.throwGrenade(bot, true); bot.lastNadeT = this.time;
+    bot.yaw = yaw0; bot.pitch = p0; bot.aimYaw = bot.yaw;
+    if (bot.team === this.player.team && Math.random() < 0.7) this.hud.radio(bot.name, { he: 'Granada!', flash: 'Flash saindo!', smoke: 'Soltando fumaça.', molotov: 'Fogo na área!', decoy: 'Chamariz.' }[type], bot.team);
+  }
+
+  // dano de área (granada, fogo, bomba)
+  applyAreaDamage(owner, victim, dmg, source, dir, ignoreArmor = false) {
+    if (!victim.alive || dmg <= 0) return;
+    if (source !== 'bomb' && owner && owner.team === victim.team && owner !== victim && !this.cfg.friendlyFire) return;
+    let hp = dmg, ar = 0;
+    if (!ignoreArmor && victim.armor > 0 && source !== 'molotov') { hp = dmg * 0.5; ar = dmg * 0.5; }
+    const { killed, dealt } = applyDamage(victim, { health: Math.max(1, Math.round(hp)), armor: Math.round(ar) });
+    if (owner && owner !== victim) victim.damageBy.set(owner, (victim.damageBy.get(owner) || 0) + dealt);
+    if (victim === this.player && owner) this.onPlayerHurt(owner, dealt); else if (victim === this.player) { this.hud.damage(dealt, 0); this.audio.hurt(); }
+    if (victim.isBot && !killed && dir) victim.model.hit(dir.x, dir.z);
+    if (killed) this.handleKill(victim, source === 'bomb' ? null : owner, GRENADES[source] || { name: source === 'bomb' ? 'Bomba' : source, id: source, category: 'grenade' }, false, dir || { x: 0, y: 0, z: 1 });
   }
 
   nearestWaypointName(x, z) {
@@ -253,6 +421,7 @@ export class Game {
 
   emitSound(actor, radius, kind) {
     const ev = { x: actor.x, z: actor.z, radius, team: actor.team, kind };
+    if (kind === 'shot' || kind === 'explosion') { this.pingMinimap(actor.x, actor.z, actor.team); if (actor.id) this.lastShotAt.set(actor, this.time); }
     for (const b of this.bots) b.hearSound(ev, this.time);
   }
 
@@ -274,7 +443,7 @@ export class Game {
   // ---------- Disparo (mesmas regras para jogador e bots) ----------
   fireWeapon(actor, pressed) {
     const w = actor.weapon, def = w.def;
-    if (this.rounds.phase === 'freeze') return false;
+    if (this.rounds.phase === 'freeze' || def.category === 'grenade') return false;
     if (!w.tryFire(pressed)) {
       if (actor === this.player && pressed && !w.isMelee && w.mag === 0 && !w.busy) { this.audio.dryFire(); if (w.startReload()) this.onReload(actor); }
       return false;
@@ -315,6 +484,7 @@ export class Game {
         const { killed, dealt } = applyDamage(victim, res);
         victim.damageBy.set(actor, (victim.damageBy.get(actor) || 0) + dealt);
         this.effects.bloodHit(hx, hy, hz, dir, this.world, head);
+        if (head && killed) { this.effects.headshotBurst(hx, hy, hz, dir, this.world); if (victim.isBot) victim.model.popHelmet(dx, dz); }
         this.audio.impact('flesh', { x: hx, y: hy, z: hz });
         if (isPlayer) { this.hud.hitmarker(head); this.audio.hitConfirm(head); this.stats.recordHit(def.id, head); }
         if (victim === this.player) this.onPlayerHurt(actor, dealt);
@@ -334,10 +504,10 @@ export class Game {
     if (isPlayer) {
       this.audio.gunshot(def, pos, { local: true });
       if (!w.isMelee) {
-        this.player.applyRecoil(w.recoilKick()); this.player.flashT = 0.045; this.player.shake += def.id === 'sniper' ? 0.6 : 0.12;
+        this.player.applyRecoil(w.recoilKick()); this.player.flashT = 0.045; this.player.shake += def.category === 'sniper' || def.category === 'shotgun' ? 0.6 : def.id === 'magnum' ? 0.4 : 0.12;
         this.stats.recordShot(def.id);
         const m = this.player.models[def.id];
-        if (m && def.id !== 'knife') { m.eject.updateWorldMatrix(true, false); const v = new THREE.Vector3().setFromMatrixPosition(m.eject.matrixWorld); this.camera.localToWorld(v);
+        if (m && def.id !== 'knife' && !(def.perShellReload)) { m.eject.updateWorldMatrix(true, false); const v = new THREE.Vector3().setFromMatrixPosition(m.eject.matrixWorld); this.camera.localToWorld(v);
           const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion), up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
           this.effects.ejectShell(v, right, up); this.effects.muzzleSmoke(this.muzzleWorld(actor), this.aimDir(actor)); }
       }
@@ -346,7 +516,7 @@ export class Game {
       this.audio.gunshot(def, pos, { occluded });
       if (!w.isMelee) { actor.model.kick(); const m = this.muzzleWorld(actor); this.effects.worldFlash(m.x, m.y, m.z, this.aimDir(actor)); }
     }
-    if (!w.isMelee) this.emitSound(actor, def.id === 'sniper' ? 80 : 55, 'shot');
+    if (!w.isMelee) this.emitSound(actor, def.category === 'sniper' ? 80 : 55, 'shot');
     if (w.mag === 0 && !w.isMelee && isPlayer && w.reserve > 0) setTimeout(() => { if (w.mag === 0 && w.startReload()) this.onReload(actor); }, 250);
     return true;
   }
@@ -379,20 +549,34 @@ export class Game {
   }
 
   handleKill(victim, killer, def, head, dir) {
-    victim.deaths++; killer.kills++; killer.score += 2; if (head) killer.headshots++;
+    victim.deaths++;
+    if (killer && killer !== victim) {
+      killer.kills++; killer.score += 2; if (head) killer.headshots++;
+      const reward = this.economy.killReward(killer, victim, def.id);
+      if (killer === this.player) this.hud.money(killer.money, reward);
+    }
     for (const [a, dmg] of victim.damageBy) if (a !== killer && a.team !== victim.team && dmg >= 40) { a.assists++; a.score += 1; }
     const mine = killer === this.player || victim === this.player;
-    this.hud.killfeed({ killer, victim, weapon: def.category === 'melee' ? 'faca' : def.name.split(' ')[0], head, mine });
-    if (killer === this.player) { this.stats.recordKill(def.id); this.audio.ui('kill'); }
-    if (victim === this.player) { this.stats.recordDeath(); this.player.scoped = false; this.deathCam = { t: 0, killer }; }
+    const wname = def.category === 'melee' ? 'faca' : def.category === 'grenade' ? def.name : (def.name || '').split(' ')[0];
+    this.hud.killfeed({ killer: killer && killer !== victim ? killer : null, victim, weapon: wname, head, mine });
+    if (killer === this.player && victim !== this.player) {
+      this.stats.recordKill(def.id); this.audio.ui('kill');
+      if (head) { this.hud.headshotToon(victim.team); this.audio.headshotVoice(); }
+    }
+    if (victim === this.player) { this.stats.recordDeath(); this.player.scoped = false; this.deathCam = { t: 0, killer: killer || victim }; this.closeBuyMenu(); }
+    // bomba e armas caem no chão
+    if (victim.hasBomb) this.bomb.drop(victim);
+    const drop = victim.inventory[1] || (victim.inventory[2]?.def.id !== 'pistol' ? victim.inventory[2] : null);
     if (victim.isBot) {
       victim.model.die(dir.x, dir.z, head);
+      if (drop && victim.model.dropped) { const g = victim.model.dropped.g; flattenMerge(g); this.pickups.push({ ws: drop, x: victim.x, z: victim.z, mesh: g, t: this.time }); }
+      else if (drop) this.spawnPickup(drop, victim.x, victim.z);
       setTimeout(() => this.effects.bloodPool(victim.model.root.position.x, victim.model.root.position.z), 900);
-    }
+    } else if (drop) this.spawnPickup(drop, victim.x, victim.z);
     // área perigosa: bots evitam o local da morte por um tempo
     this.nav.setCostCircle(victim.x, victim.z, 3, 4);
     // aliados reagem à morte (informação de onde veio o disparo)
-    for (const b of this.bots) if (b.alive && b.team === victim.team && Math.hypot(b.x - victim.x, b.z - victim.z) < 25) b.heard = { x: killer.x, z: killer.z, t: this.time, dist: 0 };
+    if (killer) for (const b of this.bots) if (b.alive && b.team === victim.team && Math.hypot(b.x - victim.x, b.z - victim.z) < 25) b.heard = { x: killer.x, z: killer.z, t: this.time, dist: 0 };
   }
 
   // ---------- Loop ----------
@@ -436,27 +620,54 @@ export class Game {
     // --- jogador ---
     if (p.alive) {
       p.updateLook(dt, input, s);
-      if (!frozen) p.updateMovement(dt, input, this, s); else { p.vx = p.vz = 0; p.vy -= 16 * dt; this.world.moveBody(p, dt); }
-      for (const k of [1, 2, 3]) p.inventory[k]?.update(dt);
+      if (!frozen && !p.planting) p.updateMovement(dt, input, this, s); else { p.vx = p.vz = 0; p.vy -= 16 * dt; this.world.moveBody(p, dt); }
+      for (const k of [1, 2, 3, 4]) p.inventory[k]?.update(dt);
+      // menu de compra (B) — números escolhem categoria/item enquanto aberto
+      if (input.was('buy') || this.touchBuy) { this.touchBuy = false; if (this.buyOpen) this.closeBuyMenu(); else this.openBuyMenu(); }
+      if (this.buyOpen) {
+        if (!this.canBuyNow()) this.closeBuyMenu();
+        for (let n = 1; n <= 9; n++) if (input.pressed.has('Digit' + n)) this.buyMenu.key(n);
+        if (input.pressed.has('Escape')) this.closeBuyMenu();
+        this.buyMenuT = (this.buyMenuT || 0) - dt; if (this.buyMenuT <= 0) { this.buyMenuT = 0.5; this.buyMenu.render(); }
+      }
       // troca de armas
       let slot = null;
-      if (input.was('slot1')) slot = 1; if (input.was('slot2')) slot = 2; if (input.was('slot3')) slot = 3;
+      if (!this.buyOpen) { if (input.was('slot1')) slot = 1; if (input.was('slot2')) slot = 2; if (input.was('slot3')) slot = 3; }
+      if (!this.buyOpen && (input.was('slot4') || this.touchNade)) { this.touchNade = false; if (p.cycleGrenade()) { p.showWeapon(); this.audio.reload('switch', null, true, 0.4); } }
       if (input.was('last')) slot = p.lastSlot;
-      if (input.mouse.wheel || this.touchSwitch) { const order = [1, 2, 3].filter((k) => p.inventory[k]); const i = order.indexOf(p.slot); slot = order[(i + (input.mouse.wheel < 0 ? -1 : 1) + order.length) % order.length]; this.touchSwitch = false; }
+      if (input.mouse.wheel || this.touchSwitch) { const order = [1, 2, 3, 4].filter((k) => p.inventory[k]); const i = order.indexOf(p.slot); slot = order[(i + (input.mouse.wheel < 0 ? -1 : 1) + order.length) % order.length]; this.touchSwitch = false; }
+      if (slot === 4 && slot !== p.slot) { if (p.cycleGrenade()) p.showWeapon(); slot = null; }
       if (slot && p.inventory[slot] && slot !== p.slot) { p.switchTo(slot); p.showWeapon(); this.audio.reload('switch', null, true, 0.4); }
+      if (input.was('drop') && !this.buyOpen) this.dropWeapon(p);
+      // E: plantar / desarmar (segurando) ou pegar arma do chão
+      const useHeld = input.is('use') || this.touchUse;
+      if (this.cfg.mode === 'bomb' && !frozen) {
+        let k = 0;
+        if (p.hasBomb) k = this.bomb.plantStep(p, dt, useHeld);
+        else if (p.team === 'def') k = this.bomb.defuseStep(p, dt, useHeld);
+        this.hud.progress(p.hasBomb ? 'Plantando a bomba…' : (p.hasKit ? 'Desarmando (kit)…' : 'Desarmando…'), k > 0 && k < 1 ? k : null);
+        if (useHeld && p.hasBomb && !this.bomb.canPlant(p) && input.was('use')) this.hud.message('', 'Vá até o bombsite A ou B para plantar', 1.2);
+        p.planting = k > 0 && k < 1;
+      } else this.hud.progress('', null);
+      if (input.was('use') && !p.planting) this.tryPickup(p, true);
+      this.tryPickup(p, false); if (this.bomb.dropped) this.bomb.tryPickup(p);
       if (input.was('reload') || this.touchReload) { this.touchReload = false; if (p.weapon.startReload()) { this.onReload(p); p.scoped = false; } }
       if (input.was('inspect') && !p.weapon.busy) p.inspectT = 2.6;
       // mira telescópica
-      if ((input.mouse.rightPressed || this.touchScope) && p.weapon.def.scope && !p.weapon.busy) p.scoped = !p.scoped;
+      if ((input.mouse.rightPressed || this.touchScope) && p.weapon.def.scope && !p.weapon.busy && !this.buyOpen) p.scoped = !p.scoped;
       this.touchScope = false;
       if (p.weapon.busy || !p.weapon.def.scope) p.scoped = false;
       // disparo
-      const fireHeld = (input.mouse.left || input.touch.fire) && !this.buyOpen;
+      const fireHeld = (input.mouse.left || input.touch.fire) && !this.buyOpen && !p.planting;
       const pressed = (input.mouse.leftPressed || input.touch.firePressed) && !this.buyOpen;
-      if (fireHeld) { if (this.fireWeapon(p, pressed)) { p.inspectT = 0; if (p.weapon.def.id === 'sniper') setTimeout(() => { p.scoped = false; }, 80); } }
-      // menu de escolha (somente no congelamento)
-      if (input.was('buy') || this.touchBuy) { this.touchBuy = false; if (frozen) { this.buyOpen = !this.buyOpen; this.hud.showBuy(this.buyOpen, p.inventory[1]?.def.id); } }
-      if (this.buyOpen && frozen) { if (input.was('slot1')) this.buyPrimary('rifle'); if (input.was('slot2')) this.buyPrimary('sniper'); }
+      const w = p.weapon;
+      if (w.def.category === 'grenade') {
+        // segurar = puxar o pino; soltar = arremessar (esquerdo forte, direito por baixo)
+        const holdL = input.mouse.left || input.touch.fire, holdR = input.mouse.right;
+        if ((holdL || holdR) && !w.busy && !w.pinPulled && !this.buyOpen && !frozen) { w.pinPulled = true; w.strong = holdL; this.audio.pinPull(); }
+        if (w.pinPulled && !holdL && !holdR) { w.pinPulled = false; w.throwT = 0.5; w.pendingThrow = 0.12; }
+        if (w.pendingThrow > 0) { w.pendingThrow -= dt; if (w.pendingThrow <= 0) { w.pendingThrow = 0; this.throwGrenade(p, w.strong); p.showWeapon(); } }
+      } else if (fireHeld) { if (this.fireWeapon(p, pressed)) { p.inspectT = 0; if (p.weapon.def.category === 'sniper') setTimeout(() => { p.scoped = false; }, 80); } }
       p.updateCamera(dt, s, this.time);
       p.updateViewmodel(dt, input, this.time);
       this.playerSpots(dt);
@@ -464,15 +675,28 @@ export class Game {
 
     // --- bots ---
     for (const b of this.bots) {
-      if (b.alive && !frozen) b.update(this, dt);
+      if (b.alive && !frozen) {
+        b.update(this, dt);
+        if (this.cfg.mode === 'bomb') {
+          if (b.hasBomb) this.bomb.plantStep(b, dt, b.acting && b.state === 'plant');
+          else if (b.team === 'def') this.bomb.defuseStep(b, dt, b.acting && b.state === 'defuse');
+          if (this.bomb.dropped && b.team === 'atk') this.bomb.tryPickup(b);
+        }
+        if (!b.inventory[1] && this.pickups.length) this.tryPickup(b, false);
+      }
       else if (b.alive && frozen) { b.vx = b.vz = 0; b.vy -= 16 * dt; this.world.moveBody(b, dt); }
       const m = b.model;
       if (b.alive) {
         m.root.position.set(b.x, b.y, b.z); m.root.rotation.y = b.yaw;
         m.animate(dt, { speed: Math.hypot(b.vx, b.vz), aimPitch: b.pitch, crouch: Math.max(0, Math.min(1, (1.8 - b.height) / 0.6)), reload: b.weapon.reloading > 0 ? 1 - b.weapon.reloading / b.weapon.def.reloadTime : -1 });
         if (m.currentWeapon !== b.weapon.def.id) m.setWeapon(b.weapon.def.id);
+        m.bombPack.visible = !!b.hasBomb;
       } else m.animate(dt, {});
+      m.updateProps(dt);
     }
+    this.grenades.update(dt); this.bomb.update(dt);
+    if (this.rounds.phase === 'live') this.buyTimeLeft -= dt; else if (this.rounds.phase === 'freeze') this.buyTimeLeft = Math.max(this.buyTimeLeft, 0);
+    if (this.playerBlind > 0) this.playerBlind = Math.max(0, this.playerBlind - dt);
     this.rounds.update(dt, this.aliveCount());
     this.effects.update(dt, this.camera);
     this.updateDust();
@@ -481,11 +705,6 @@ export class Game {
     this.audio.setListener(this.camera.position, f, u);
     this.hud.update(this, dt);
     this.hud.scoreboard(this, input.is('score') || this.touchScore);
-  }
-
-  buyPrimary(id) {
-    const p = this.player; p.givePrimary(id); p.inventory[1].equipping = 0.2; p.showWeapon();
-    this.settings.set('lastPrimary', id); this.hud.showBuy(true, id); this.audio.ui('click');
   }
 
   // jogador também reporta inimigos que vê (minimapa da equipe)

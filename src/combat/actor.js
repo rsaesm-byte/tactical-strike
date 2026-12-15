@@ -1,6 +1,7 @@
 // Actor — dados comuns a jogador e bots (vida, colete, inventário, hitboxes).
 import { WEAPONS } from '../core/config.js';
-import { WeaponState } from '../weapons/weapon_state.js';
+import { WeaponState, GrenadeWeapon } from '../weapons/weapon_state.js';
+import { GRENADES } from '../core/config.js';
 import { raySphere, rayAABB } from '../core/world.js';
 
 let NEXT_ID = 1;
@@ -13,15 +14,47 @@ export class Actor {
     this.onGround = true; this.crouching = false;
     this.kills = 0; this.deaths = 0; this.assists = 0; this.score = 0; this.headshots = 0;
     this.damageBy = new Map();
-    this.resetForRound(100, 100);
+    this.money = 800; this.grenades = []; this.grenadeIdx = 0; this.hasKit = false; this.hasBomb = false;
+    this.inventory = null; this.alive = false;
+    this.resetForRound(100, 0, true);
   }
 
-  resetForRound(hp, armor) {
-    this.health = hp; this.armor = armor; this.helmet = armor > 0; this.alive = true;
+  // Sobreviventes mantêm armas, granadas, colete e kit; quem morreu recomeça com pistola e faca.
+  resetForRound(hp, armor = 0, fresh = false) {
+    const keep = !fresh && this.alive && this.inventory;
+    this.health = hp; this.alive = true;
     this.vx = this.vy = this.vz = 0; this.crouching = false; this.height = this.standHeight;
-    this.damageBy.clear();
-    this.inventory = { 1: null, 2: new WeaponState(WEAPONS.pistol), 3: new WeaponState(WEAPONS.knife) };
-    this.slot = 2; this.lastSlot = 3;
+    this.damageBy.clear(); this.boughtThisRound = [];
+    if (!keep) {
+      this.inventory = { 1: null, 2: new WeaponState(WEAPONS.pistol), 3: new WeaponState(WEAPONS.knife), 4: null };
+      this.grenades = []; this.grenadeIdx = 0; this.hasKit = false; this.armor = armor; this.helmet = false;
+    }
+    for (const k of [1, 2, 3]) if (this.inventory[k]) { this.inventory[k].reloading = 0; this.inventory[k].equipping = 0; }
+    this.refreshGrenadeSlot();
+    this.slot = this.inventory[1] ? 1 : 2; this.lastSlot = 3;
+  }
+
+  refreshGrenadeSlot() {
+    if (this.grenadeIdx >= this.grenades.length) this.grenadeIdx = 0;
+    const type = this.grenades[this.grenadeIdx];
+    this.inventory[4] = type ? new GrenadeWeapon(GRENADES[type]) : null;
+    if (this.slot === 4 && !this.inventory[4]) this.slot = this.inventory[1] ? 1 : 2;
+  }
+
+  // tecla 4 repetida alterna entre os tipos de granada
+  cycleGrenade() {
+    if (!this.grenades.length) return false;
+    const types = [...new Set(this.grenades)];
+    const cur = this.grenades[this.grenadeIdx];
+    const next = types[(types.indexOf(cur) + (this.slot === 4 ? 1 : 0)) % types.length];
+    this.grenadeIdx = this.grenades.indexOf(next); this.refreshGrenadeSlot();
+    if (this.slot !== 4) this.lastSlot = this.slot;
+    this.slot = 4; this.inventory[4].equip(); return true;
+  }
+
+  consumeGrenade() {
+    this.grenades.splice(this.grenadeIdx, 1); this.refreshGrenadeSlot();
+    if (this.inventory[4]) this.inventory[4].equip(); else this.switchTo(this.inventory[1] ? 1 : 2);
   }
 
   givePrimary(id) { this.inventory[1] = new WeaponState(WEAPONS[id]); this.switchTo(1); }

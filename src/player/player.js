@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { Actor } from '../combat/actor.js';
 import { PLAYER } from '../core/config.js';
-import { buildWeaponModel, buildArms } from '../weapons/weapon_models.js';
+import { buildWeaponModel, buildArms, buildGrenadeModel } from '../weapons/weapon_models.js';
+import { WEAPONS, GRENADES } from '../core/config.js';
 import { makeMuzzleFlash } from '../effects/effects.js';
 import { flattenMerge } from '../core/merge.js';
 
@@ -21,12 +22,16 @@ export class Player extends Actor {
 
   ensureModel(id) {
     if (this.models[id]) return this.models[id];
-    const w = buildWeaponModel(id), arms = buildArms(id, this.team);
+    const isNade = !!GRENADES[id];
+    const w = isNade ? { group: buildGrenadeModel(id), muzzle: new THREE.Object3D(), eject: new THREE.Object3D(), mag: null, slide: null } : buildWeaponModel(id);
+    if (isNade) w.group.add(w.muzzle, w.eject);
+    const arms = buildArms(isNade ? 'grenade' : id, this.team);
     flattenMerge(w.group, new Set([w.mag, w.slide].filter(Boolean))); flattenMerge(arms);
     const g = new THREE.Group(); g.add(w.group, arms);
     g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
     // clarão do cano (sprite + luz)
-    const flash = makeMuzzleFlash(this.fxTex, id === 'sniper' ? 2.6 : id === 'pistol' ? 1.4 : 2.1); w.muzzle.add(flash);
+    const cat = WEAPONS[id]?.category;
+    const flash = makeMuzzleFlash(this.fxTex, cat === 'sniper' ? 2.6 : cat === 'pistol' ? 1.4 : cat === 'shotgun' ? 2.6 : cat === 'smg' ? 1.7 : 2.1); w.muzzle.add(flash);
     const light = new THREE.PointLight(0xffb060, 0, 5, 2); w.muzzle.add(light);
     this.models[id] = { root: g, ...w, flash, light };
     g.visible = false; this.viewRoot.add(g);
@@ -142,13 +147,14 @@ export class Player extends Actor {
     this.swayX = Math.max(-0.05, Math.min(0.05, this.swayX)); this.swayY = Math.max(-0.05, Math.min(0.05, this.swayY));
     const bob = this.bobAmt, bt = this.bobT * 0.5 * Math.PI;
     const r = m.root;
-    const base = { rifle: [0.16, -0.2, -0.52], sniper: [0.16, -0.205, -0.58], pistol: [0.12, -0.15, -0.42], knife: [0.2, -0.2, -0.3] }[def.id];
+    const cat = def.category;
+    const base = { rifle: [0.16, -0.2, -0.52], sniper: [0.16, -0.205, -0.58], pistol: [0.12, -0.15, -0.42], melee: [0.2, -0.2, -0.3], smg: [0.15, -0.19, -0.46], shotgun: [0.16, -0.205, -0.52], heavy: [0.17, -0.22, -0.56], grenade: [0.17, -0.17, -0.36] }[cat] || [0.16, -0.2, -0.52];
     let px = base[0] + this.swayX + Math.sin(bt) * 0.012 * bob, py = base[1] + this.swayY - Math.abs(Math.cos(bt)) * 0.012 * bob - this.landKick * 0.05;
-    let pz = base[2] + this.punch * (def.id === 'sniper' ? 0.08 : 0.04);
-    let rx = this.punch * (def.id === 'pistol' ? 0.3 : def.id === 'sniper' ? 0.16 : 0.07), ry = 0.045, rz = this.punch * (this.kickRoll || 0) * 0.05;
+    let pz = base[2] + this.punch * (cat === 'sniper' || cat === 'shotgun' ? 0.08 : 0.04);
+    let rx = this.punch * (cat === 'pistol' ? (def.id === 'magnum' ? 0.5 : 0.3) : cat === 'sniper' || cat === 'shotgun' ? 0.16 : 0.07), ry = 0.045, rz = this.punch * (this.kickRoll || 0) * 0.05;
     px += this.punch * (this.kickRoll || 0) * 0.006; py += this.punch * 0.008;
     // sniper: ciclo do ferrolho após o disparo (arma gira e volta)
-    if (def.id === 'sniper' && w.sinceShot > 0.15 && w.sinceShot < 1.2 && w.cooldown > 0) {
+    if ((cat === 'sniper' || def.id === 'shot_s12') && w.sinceShot > 0.15 && w.sinceShot < 1.2 && w.cooldown > 0) {
       const k = (w.sinceShot - 0.15) / 1.05, s = Math.sin(k * Math.PI);
       rz += s * 0.45; py -= s * 0.04; px -= s * 0.03; rx += s * 0.12;
     }
@@ -166,7 +172,13 @@ export class Player extends Actor {
       if (m.mag) { m.mag.position.y = (m.magY ??= m.mag.position.y) - (k > 0.15 && k < 0.6 ? Math.min(0.25, (k - 0.15) * 2) : 0); m.mag.visible = !(k > 0.35 && k < 0.55); }
     } else if (m.mag && m.magY !== undefined) { m.mag.position.y = m.magY; m.mag.visible = true; }
     // ferrolho da pistola
-    if (m.slide) m.slide.position.z = -0.06 + Math.max(0, 1 - w.sinceShot * 18) * 0.03 + (w.mag === 0 && def.id === 'pistol' ? 0.03 : 0);
+    if (m.slide) m.slide.position.z = Math.max(0, 1 - w.sinceShot * 18) * 0.03 + (w.mag === 0 && cat === 'pistol' ? 0.03 : 0);
+    if (m.pump) m.pump.position.z = -0.36 + (w.sinceShot > 0.2 && w.sinceShot < 0.7 ? Math.sin((w.sinceShot - 0.2) / 0.5 * Math.PI) * 0.09 : 0);
+    // granada: puxar o pino (braço recua) e arremessar (braço vai à frente, granada some)
+    if (cat === 'grenade') {
+      if (w.pinPulled) { pz += 0.12; py += 0.06; rx -= 0.6; px += 0.04; }
+      if (w.throwT > 0) { const k = 1 - w.throwT / 0.5; pz -= Math.sin(k * Math.PI) * 0.25; rx += Math.sin(k * Math.PI) * 0.7; py -= k * 0.2; m.group.visible = k < 0.25; } else m.group.visible = true;
+    }
     // inspeção
     if (this.inspectT > 0) {
       this.inspectT = Math.max(0, this.inspectT - dt);

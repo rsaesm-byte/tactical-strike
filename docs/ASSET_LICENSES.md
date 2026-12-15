@@ -10,6 +10,8 @@
 | Todos os sons (tiros, recargas, passos, impactos, ambiente, UI) | síntese Web Audio (`src/audio/audio.js`) | original | do projeto | — | **placeholder** |
 | Texturas de decals e partículas (furo, sangue, clarão frontal/lateral, faísca, fumaça) | canvas procedural (`src/effects/effects.js`) | original | do projeto | — | placeholder |
 | Ícone (favicon SVG) | original | — | do projeto | — | final |
+| Voz "HEAD SHOT" | síntese de fala do sistema operacional (Web Speech API) — nenhum arquivo de voz incluído | — | — | depende das vozes instaladas no aparelho | runtime |
+| Cartoon do headshot, modelos de granadas e da bomba | desenhados por código (`hud.js`, `weapon_models.js`, `bomb.js`) | original | do projeto | — | placeholder |
 
 Nenhum asset foi extraído de Counter-Strike ou de outros jogos comerciais.
 

@@ -2,6 +2,8 @@
 // acessórios e marcadores de empunhadura (gripR/gripL) usados pelas mãos em 1ª e 3ª pessoa.
 // Convenção: frente da arma = -Z, origem no punho (mão direita).
 import * as THREE from 'three';
+import { WEAPONS } from '../core/config.js';
+const WEAPON_MODELS = Object.fromEntries(Object.values(WEAPONS).map((w) => [w.id, w.model]));
 
 const M = {};
 function noiseTex(base, amount, size = 128, seed = 7) {
@@ -29,6 +31,8 @@ export function mats() {
   M.sleeveCT = std({ color: 0x45556a, roughness: 0.95, roughnessMap: rough2 });
   M.watch = std({ color: 0x151515, roughness: 0.4, metalness: 0.3 });
   M.blade = std({ color: 0xc2c7cc, metalness: 1, roughness: 0.15 });
+  M.wood = std({ color: 0x5c3820, roughness: 0.55, roughnessMap: rough2 });
+  M.steelDark = std({ color: 0x6d7378, metalness: 0.9, roughness: 0.35 });
   M.ready = true; return M;
 }
 
@@ -139,15 +143,181 @@ function buildKnife(g) {
   return { muzzle: [0, 0.0, -0.2], eject: [0, 0, 0], mag: null };
 }
 
+const colorMat = (c) => ({ fde: M.fde, olive: M.olive, polymer: M.polymer, wood: M.wood, steel: M.steelDark })[c] || M.polymer;
+
+// Pistolas variantes (P-9, R-50 Magnum, M-18 automática)
+function buildPistolVariant(g, o) {
+  const k = o.big || 1, L = o.long || 0, frame = colorMat(o.color === 'steel' ? 'polymer' : o.color), slideM = o.color === 'steel' ? M.steelDark : M.gunmetal;
+  const slide = new THREE.Group(); add(g, slide);
+  add(slide, profile([[-0.04, 0.03], [0.14 + L, 0.03], [0.145 + L, 0.04], [0.14 + L, 0.062 * k], [-0.035, 0.062 * k], [-0.04, 0.055 * k]], 0.03 * k, slideM, 0.002));
+  for (let i = 0; i < 6; i++) for (const sx of [-1, 1]) add(slide, box(0.002, 0.024 * k, 0.003, M.parkerized), sx * 0.0152 * k, 0.047 * k, 0.025 - i * 0.006);
+  if (o.big) { add(slide, box(0.012, 0.006, 0.18 + L, M.steelDark), 0, 0.066 * k, -0.06 - L / 2); for (let i = 0; i < 6; i++) add(slide, box(0.032 * k, 0.003, 0.01, M.parkerized), 0, 0.04, -0.1 - i * 0.02); }
+  add(slide, box(0.006, 0.008, 0.006, M.steel), 0, 0.066 * k + 0.004, -0.135 - L);
+  add(g, profile([[-0.03, 0.01], [0.13 + L * 0.6, 0.01], [0.135 + L * 0.6, 0.03], [-0.035, 0.032]], 0.028 * k, frame, 0.002));
+  add(g, profile([[-0.025, 0.012], [0.02, 0.012], [0.0, -0.085 * k], [-0.042, -0.09 * k], [-0.048, -0.075 * k], [-0.04, -0.02]], 0.03 * k, frame, 0.004));
+  const tg = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.003, 6, 14, Math.PI), frame); tg.rotation.set(0, Math.PI / 2, Math.PI); add(g, tg, 0, 0.012, -0.03);
+  add(g, cylZ(0.0065 * k, 0.0065 * k, 0.02, M.steel), 0, 0.046 * k, -0.15 - L);
+  const mag = new THREE.Group(); add(g, mag, 0, -0.088 * k, 0.03);
+  add(mag, box(0.03, 0.012, 0.05, M.polymer), 0, 0, 0);
+  if (o.extMag) add(mag, box(0.026, 0.09, 0.04, M.polymer), 0, -0.05, 0.005);
+  marker(g, 'gripR', 0, -0.04, 0.02); marker(g, 'gripL', -0.01, -0.045, 0.01);
+  return { muzzle: [0, 0.046 * k, -0.16 - L], eject: [0.02, 0.055, -0.05], mag, slide };
+}
+
+// Submetralhadoras (U-45 dobrável, V-9 carregador curvo, K-90 bullpup)
+function buildSMG(g, o) {
+  const body = colorMat(o.color), mag = new THREE.Group();
+  if (o.bullpup) {
+    add(g, profile([[-0.22, -0.02], [0.2, -0.02], [0.24, 0.02], [0.22, 0.07], [-0.2, 0.07], [-0.24, 0.03]], 0.05, body, 0.008));
+    add(g, profile([[-0.01, -0.02], [0.03, -0.02], [0.015, -0.09], [-0.02, -0.095], [-0.03, -0.08]], 0.03, M.polymer, 0.004));
+    add(g, box(0.03, 0.025, 0.24, M.parkerized), 0, 0.085, -0.02);
+    add(g, cylZ(0.008, 0.008, 0.06, M.gunmetal), 0, 0.02, -0.27);
+    add(g, mag, 0, 0.075, 0.08); add(mag, box(0.04, 0.012, 0.28, new THREE.MeshStandardMaterial({ color: 0x2a3a40, transparent: true, opacity: 0.7, roughness: 0.1 })), 0, 0, -0.03);
+    marker(g, 'gripR', 0, -0.04, 0.0); marker(g, 'gripL', 0, -0.02, -0.17);
+    return { muzzle: [0, 0.02, -0.3], eject: [0, -0.03, 0.12], mag };
+  }
+  add(g, profile([[-0.06, -0.01], [0.2, -0.01], [0.2, 0.06], [-0.06, 0.06]], 0.04, body, 0.004));
+  add(g, profile([[0.2, -0.0], [0.3, 0.0], [0.3, 0.05], [0.2, 0.05]], 0.044, M.polymer, 0.004));
+  for (let i = 0; i < 3; i++) for (const sx of [-1, 1]) add(g, box(0.002, 0.012, 0.02, M.parkerized), sx * 0.022, 0.025, -0.22 - i * 0.03);
+  add(g, cylZ(0.008, 0.008, 0.08, M.gunmetal), 0, 0.03, -0.34);
+  add(g, profile([[-0.012, 0.0], [0.03, 0.0], [0.012, -0.085], [-0.028, -0.09], [-0.038, -0.078]], 0.03, M.polymer, 0.004));
+  add(g, box(0.024, 0.02, 0.16, M.parkerized), 0, 0.072, -0.07);
+  add(g, box(0.004, 0.02, 0.004, M.parkerized), 0, 0.082, -0.23);
+  add(g, mag, 0, -0.01, -0.12);
+  if (o.curved) add(mag, profile([[-0.015, 0.0], [0.015, 0.0], [0.04, -0.14, 0.03, -0.18], [0.0, -0.18], [0.01, -0.12, -0.015, 0.0]], 0.022, M.parkerized, 0.003));
+  else add(mag, profile([[-0.02, 0.0], [0.02, 0.0], [0.024, -0.15], [-0.016, -0.15]], 0.026, M.polymer, 0.003));
+  if (o.stock === 'fold') { add(g, box(0.01, 0.06, 0.2, M.parkerized), 0.03, 0.02, 0.1); add(g, box(0.04, 0.06, 0.012, M.polymer), 0.03, 0.02, 0.2); }
+  else { add(g, cylZ(0.006, 0.006, 0.2, M.parkerized), 0.015, 0.035, 0.11); add(g, cylZ(0.006, 0.006, 0.2, M.parkerized), -0.015, 0.035, 0.11); add(g, box(0.045, 0.07, 0.014, M.polymer), 0, 0.02, 0.21); }
+  marker(g, 'gripR', 0, -0.03, 0.01); marker(g, 'gripL', 0, -0.06, -0.12);
+  return { muzzle: [0, 0.03, -0.38], eject: [0.024, 0.045, -0.02], mag };
+}
+
+// Escopetas (S-12 bomba com madeira, A-8 semiautomática)
+function buildShotgun(g, o) {
+  const furn = colorMat(o.color);
+  add(g, profile([[-0.07, -0.005], [0.18, -0.005], [0.18, 0.055], [-0.05, 0.055], [-0.07, 0.04]], 0.04, M.gunmetal, 0.004));
+  add(g, cylZ(0.012, 0.012, 0.5, M.gunmetal), 0, 0.04, -0.43);
+  add(g, cylZ(0.011, 0.011, 0.42, M.parkerized), 0, 0.012, -0.39); // tubo de cartuchos
+  const pump = new THREE.Group(); add(g, pump, 0, 0.012, -0.36);
+  add(pump, cylZ(0.024, 0.024, 0.16, furn, 12));
+  if (o.pump) for (let i = 0; i < 6; i++) add(pump, cylZ(0.0255, 0.0255, 0.006, M.parkerized, 12), 0, 0, -0.06 + i * 0.024);
+  add(g, profile([[-0.012, 0.0], [0.03, 0.0], [0.012, -0.085], [-0.028, -0.09], [-0.038, -0.078]], 0.03, furn, 0.004));
+  add(g, profile([[-0.07, 0.04], [-0.3, -0.02], [-0.32, -0.08], [-0.28, -0.09], [-0.07, -0.01]], 0.038, furn, 0.005));
+  add(g, box(0.042, 0.1, 0.015, M.polymer), 0, -0.035, 0.32);
+  add(g, new THREE.Mesh(new THREE.SphereGeometry(0.004, 6, 4), M.steel), 0, 0.055, -0.675);
+  const tg = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.0035, 6, 14, Math.PI), M.gunmetal); tg.rotation.set(0, Math.PI / 2, Math.PI); add(g, tg, 0, -0.005, -0.015);
+  marker(g, 'gripR', 0, -0.03, 0.01); marker(g, 'gripL', 0, -0.01, -0.36);
+  return { muzzle: [0, 0.04, -0.68], eject: [0.025, 0.035, -0.06], mag: null, pump };
+}
+
+// Fuzil estilo K-47 (madeira, carregador bem curvo, mira de poste) e F-2 compacto
+function buildRifleVariant(g, o) {
+  const furn = colorMat(o.color), mag = new THREE.Group();
+  const short = o.short ? 0.08 : 0;
+  add(g, profile([[-0.07, -0.012], [0.22, -0.012], [0.22, 0.055], [-0.05, 0.06], [-0.07, 0.045]], 0.04, o.ak ? M.gunmetal : M.parkerized, 0.003));
+  add(g, profile([[0.22, -0.01], [0.48 - short, -0.005], [0.48 - short, 0.05], [0.22, 0.055]], 0.048, furn, 0.005));
+  if (o.ak) { add(g, profile([[0.22, 0.05], [0.42, 0.05], [0.42, 0.075], [0.22, 0.075]], 0.036, furn, 0.005)); add(g, box(0.006, 0.04, 0.006, M.gunmetal), 0, 0.07, -0.66); add(g, box(0.024, 0.012, 0.05, M.gunmetal), 0, 0.072, -0.2); }
+  else { add(g, box(0.024, 0.01, 0.42 - short, M.parkerized), 0, 0.064, -0.18); add(g, box(0.03, 0.04, 0.03, M.parkerized), 0, 0.085, -0.02); }
+  add(g, cylZ(0.009, 0.009, 0.24 - short, M.gunmetal), 0, 0.028, -0.6 + short / 2);
+  if (o.ak) add(g, cylZ(0.006, 0.006, 0.3, M.gunmetal), 0, 0.056, -0.36); // tubo de gás
+  add(g, cylZ(0.014, 0.012, 0.05, M.parkerized, 8), 0, 0.028, -0.73 + short);
+  add(g, profile([[-0.012, 0.0], [0.03, 0.0], [0.012, -0.09], [-0.028, -0.095], [-0.04, -0.082]], 0.03, o.ak ? M.wood : M.polymer, 0.004));
+  if (o.ak) add(g, profile([[-0.07, 0.04], [-0.33, -0.03], [-0.34, -0.09], [-0.3, -0.1], [-0.07, -0.01]], 0.036, M.wood, 0.005));
+  else { add(g, cylZ(0.013, 0.013, 0.15, M.parkerized), 0, 0.03, 0.1); add(g, profile([[-0.23, -0.05], [-0.08, 0.0], [-0.08, 0.05], [-0.25, 0.055], [-0.26, -0.06]], 0.036, furn, 0.004)); }
+  add(g, mag, 0, -0.012, -0.09);
+  add(mag, profile(o.ak ? [[-0.032, 0.0], [0.028, 0.0], [0.06, -0.1], [0.1, -0.16, 0.08, -0.2], [0.03, -0.19], [0.0, -0.12, -0.032, 0.0]] : [[-0.03, 0.0], [0.03, 0.0], [0.045, -0.1], [0.05, -0.13, 0.035, -0.16], [0.0, -0.158], [-0.01, -0.12, -0.03, 0.0]], 0.026, o.ak ? M.parkerized : M.polymer, 0.003));
+  marker(g, 'gripR', 0, -0.03, 0.01); marker(g, 'gripL', 0, -0.01, -0.33 + short);
+  return { muzzle: [0, 0.028, -0.76 + short], eject: [0.025, 0.04, 0.0], mag };
+}
+
+// Bullpup com luneta (G-3)
+function buildBullpupRifle(g, o) {
+  const body = colorMat(o.color), mag = new THREE.Group();
+  add(g, profile([[-0.3, -0.03], [0.2, -0.03], [0.26, 0.0], [0.26, 0.06], [-0.28, 0.07], [-0.32, 0.02]], 0.05, body, 0.008));
+  add(g, profile([[0.12, -0.03], [0.17, -0.03], [0.16, -0.11], [0.12, -0.11]], 0.03, body, 0.006)); // empunhadura frontal integrada
+  add(g, profile([[-0.012, -0.03], [0.03, -0.03], [0.012, -0.11], [-0.028, -0.115], [-0.04, -0.1]], 0.03, M.polymer, 0.004));
+  add(g, cylZ(0.009, 0.009, 0.22, M.gunmetal), 0, 0.03, -0.37); add(g, cylZ(0.014, 0.014, 0.05, M.parkerized, 8), 0, 0.03, -0.49);
+  const pts = [[0, -0.1], [0.02, -0.1], [0.02, -0.06], [0.014, -0.04], [0.014, 0.05], [0.018, 0.08], [0.018, 0.1], [0, 0.1]].map(([r, y]) => new THREE.Vector2(r, y));
+  const sc = new THREE.Mesh(new THREE.LatheGeometry(pts, 16), M.parkerized); sc.rotation.x = Math.PI / 2; add(g, sc, 0, 0.11, -0.05);
+  add(g, box(0.02, 0.04, 0.12, M.parkerized), 0, 0.085, -0.05);
+  add(g, mag, 0, -0.03, 0.12); add(mag, profile([[-0.03, 0], [0.03, 0], [0.04, -0.13], [0.0, -0.14]], 0.026, M.polymer, 0.003));
+  marker(g, 'gripR', 0, -0.06, 0.0); marker(g, 'gripL', 0, -0.07, -0.14);
+  return { muzzle: [0, 0.03, -0.52], eject: [0.03, 0.04, 0.14], mag };
+}
+
+// Sniper leve (S-08)
+function buildScout(g) {
+  add(g, profile([[-0.3, -0.06], [-0.3, 0.05], [0.0, 0.02], [0.36, 0.02], [0.38, -0.02], [0.08, -0.03], [0.02, -0.05], [-0.02, -0.1], [-0.06, -0.1], [-0.08, -0.04], [-0.2, -0.05]], 0.034, M.polymer, 0.005));
+  add(g, cylZ(0.016, 0.016, 0.2, M.gunmetal), 0, 0.035, -0.04);
+  add(g, cylZ(0.009, 0.007, 0.5, M.gunmetal), 0, 0.035, -0.4); add(g, cylZ(0.012, 0.012, 0.04, M.parkerized), 0, 0.035, -0.66);
+  add(g, box(0.007, 0.007, 0.04, M.steel), 0.03, 0.035, 0.03).rotation.y = 0.5;
+  const pts = [[0, -0.12], [0.021, -0.12], [0.021, -0.07], [0.014, -0.05], [0.014, 0.05], [0.019, 0.08], [0.019, 0.12], [0, 0.12]].map(([r, y]) => new THREE.Vector2(r, y));
+  const sc = new THREE.Mesh(new THREE.LatheGeometry(pts, 16), M.parkerized); sc.rotation.x = Math.PI / 2; add(g, sc, 0, 0.09, -0.06);
+  for (const z of [-0.11, 0.0]) add(g, box(0.02, 0.03, 0.014, M.parkerized), 0, 0.066, z);
+  const mag = new THREE.Group(); add(g, mag, 0, -0.035, -0.04); add(mag, box(0.03, 0.05, 0.07, M.parkerized), 0, -0.015, 0);
+  marker(g, 'gripR', 0, -0.05, 0.0); marker(g, 'gripL', 0, -0.03, -0.28);
+  return { muzzle: [0, 0.035, -0.68], eject: [0.03, 0.045, -0.02], mag };
+}
+
+// Metralhadora (M-60 Juggernaut): caixa de munição, cano com camisa, alça, bipé
+function buildLMG(g) {
+  add(g, profile([[-0.08, -0.015], [0.26, -0.015], [0.26, 0.075], [-0.06, 0.075], [-0.08, 0.06]], 0.06, M.parkerized, 0.005));
+  add(g, box(0.064, 0.02, 0.28, M.gunmetal), 0, 0.085, -0.08); // tampa de alimentação
+  const shroud = cylZ(0.024, 0.024, 0.3, M.polymer, 10); add(g, shroud, 0, 0.035, -0.42);
+  for (let i = 0; i < 6; i++) add(g, box(0.05, 0.006, 0.02, M.gunmetal), 0, 0.035, -0.3 - i * 0.045);
+  add(g, cylZ(0.011, 0.011, 0.28, M.gunmetal), 0, 0.035, -0.68); add(g, cylZ(0.016, 0.014, 0.06, M.parkerized, 8), 0, 0.035, -0.84);
+  add(g, box(0.012, 0.05, 0.012, M.parkerized), 0, 0.12, -0.16); add(g, box(0.012, 0.012, 0.14, M.parkerized), 0, 0.145, -0.1); // alça
+  add(g, profile([[-0.012, 0.0], [0.03, 0.0], [0.012, -0.09], [-0.028, -0.095], [-0.04, -0.082]], 0.032, M.polymer, 0.004));
+  add(g, profile([[-0.08, 0.06], [-0.34, 0.01], [-0.35, -0.08], [-0.3, -0.09], [-0.08, -0.01]], 0.045, M.polymer, 0.005));
+  for (const sx of [-1, 1]) { const leg = cylZ(0.005, 0.005, 0.24, M.parkerized, 6); leg.rotation.set(Math.PI / 2 - 0.25, 0, sx * 0.25); add(g, leg, sx * 0.03, 0.0, -0.58); }
+  const mag = new THREE.Group(); add(g, mag, 0.0, -0.03, -0.1);
+  add(mag, box(0.08, 0.12, 0.13, M.olive), -0.01, -0.05, 0); add(mag, box(0.03, 0.02, 0.06, M.gunmetal), 0.035, 0.02, 0);
+  marker(g, 'gripR', 0, -0.03, 0.01); marker(g, 'gripL', 0, -0.01, -0.38);
+  return { muzzle: [0, 0.035, -0.87], eject: [0.035, 0.03, -0.02], mag };
+}
+
+// Granadas (corpo na mão; frente = -Z)
+export function buildGrenadeModel(type) {
+  mats();
+  const g = new THREE.Group();
+  const body = { he: 0x3f4a2c, flash: 0x5d6166, smoke: 0x4a5560, molotov: 0x6b5428, decoy: 0x3a3a3a }[type];
+  const m = new THREE.MeshStandardMaterial({ color: body, roughness: 0.6, metalness: type === 'he' ? 0.2 : 0.5 });
+  if (type === 'he') { const s = new THREE.Mesh(new THREE.SphereGeometry(0.032, 14, 10), m); s.scale.y = 1.15; add(g, s, 0, 0.0, 0); }
+  else if (type === 'molotov') {
+    const glass = new THREE.MeshStandardMaterial({ color: 0x5b3d14, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.85 });
+    add(g, new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.03, 0.1, 14), glass), 0, -0.01, 0);
+    add(g, new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.026, 0.05, 12), glass), 0, 0.065, 0);
+    add(g, new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.01, 0.04, 6), new THREE.MeshStandardMaterial({ color: 0xd9cfb8, roughness: 1 })), 0, 0.105, 0);
+    const flame = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffa040, toneMapped: false })); flame.scale.y = 1.8; add(g, flame, 0, 0.135, 0);
+  } else {
+    add(g, new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.1, 14), m), 0, 0, 0);
+    const bandC = { flash: 0xd8d8d0, smoke: 0x8fa2b8, decoy: 0xb02020 }[type];
+    add(g, new THREE.Mesh(new THREE.CylinderGeometry(0.0265, 0.0265, 0.012, 14), new THREE.MeshStandardMaterial({ color: bandC, roughness: 0.6 })), 0, 0.02, 0);
+  }
+  if (type !== 'molotov') { // espoleta, alavanca e pino
+    add(g, new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.02, 10), M.steelDark), 0, 0.06, 0);
+    add(g, box(0.008, 0.07, 0.012, M.steelDark), 0.018, 0.03, 0).rotation.z = 0.12;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0022, 6, 14), M.steel); ring.rotation.y = Math.PI / 2; add(g, ring, -0.02, 0.07, 0);
+  }
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+
 export function buildWeaponModel(id) {
   mats();
   const g = new THREE.Group();
-  const spec = { rifle: buildRifle, pistol: buildPistol, sniper: buildSniper, knife: buildKnife }[id](g);
+  const base = { rifle: buildRifle, pistol: buildPistol, sniper: buildSniper, knife: buildKnife }[id];
+  let spec;
+  if (base) spec = base(g);
+  else {
+    const o = WEAPON_MODELS[id] || { kind: 'pistol' };
+    spec = ({ pistol: buildPistolVariant, smg: buildSMG, shotgun: buildShotgun, rifle: o.bullpup ? buildBullpupRifle : buildRifleVariant, sniper: buildScout, lmg: buildLMG })[o.kind](g, o);
+  }
   const muzzle = new THREE.Object3D(); muzzle.position.set(...spec.muzzle);
   const eject = new THREE.Object3D(); eject.position.set(...spec.eject);
   g.add(muzzle, eject);
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  return { group: g, muzzle, eject, mag: spec.mag, slide: spec.slide || null, gripR: g.getObjectByName('gripR'), gripL: g.getObjectByName('gripL') };
+  return { group: g, muzzle, eject, mag: spec.mag, slide: spec.slide || null, pump: spec.pump || null, gripR: g.getObjectByName('gripR'), gripL: g.getObjectByName('gripL') };
 }
 
 // ---------- Mãos e braços em 1ª pessoa ----------
@@ -188,10 +358,13 @@ export function buildArms(id, team = 'atk') {
     if (side < 0) { const w = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.032, 0.012), M.watch); w.position.set(0, 0.075, 0.03); g.add(w); }
     return g;
   };
-  if (id === 'pistol') { mkArm(1, 0.0, -0.035, 0.03, [0.12, -0.3, 0.95], 0); mkArm(-1, -0.028, -0.05, 0.02, [-0.3, -0.3, 0.9], 0.8); }
-  else if (id === 'knife') mkArm(1, 0.0, -0.005, 0.07, [0.1, -0.3, 0.95], 0);
-  else if (id === 'sniper') { mkArm(1, 0.0, -0.045, 0.03, [0.18, -0.26, 0.95], 0); mkArm(-1, -0.005, -0.045, -0.31, [-0.36, -0.12, 0.93], 1.2); }
-  else { mkArm(1, 0.0, -0.04, 0.03, [0.18, -0.26, 0.95], 0); mkArm(-1, -0.005, -0.045, -0.36, [-0.36, -0.12, 0.93], 1.2); }
+  const kind = id === 'knife' ? 'knife' : (WEAPONS[id]?.category === 'pistol' ? 'pistol' : id === 'grenade' ? 'grenade' : 'long');
+  if (kind === 'pistol') { mkArm(1, 0.0, -0.035, 0.03, [0.12, -0.3, 0.95], 0); mkArm(-1, -0.028, -0.05, 0.02, [-0.3, -0.3, 0.9], 0.8); }
+  else if (kind === 'knife' || kind === 'grenade') mkArm(1, 0.0, -0.005, 0.07, [0.1, -0.3, 0.95], 0);
+  else {
+    const gl = { sniper: -0.31, scout: -0.28, smg_u45: -0.12, smg_v9: -0.12, smg_k90: -0.17, g3: -0.14, f2: -0.25, k47: -0.33, shot_s12: -0.36, shot_a8: -0.36, lmg: -0.38 }[id] ?? -0.3;
+    mkArm(1, 0.0, -0.04, 0.03, [0.18, -0.26, 0.95], 0); mkArm(-1, -0.005, -0.045, gl, [-0.36, -0.12, 0.93], 1.2);
+  }
   arms.traverse((o) => { if (o.isMesh) o.castShadow = false; });
   return arms;
 }

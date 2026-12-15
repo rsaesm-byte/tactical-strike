@@ -62,6 +62,9 @@ function decalTexture(kind) {
       const g = x.createLinearGradient(0, 64, 128, 64); g.addColorStop(0, 'rgba(255,250,220,1)'); g.addColorStop(0.35, 'rgba(255,190,80,0.85)'); g.addColorStop(1, 'rgba(255,90,10,0)');
       x.fillStyle = g; x.beginPath(); x.moveTo(0, 50); x.quadraticCurveTo(70, 30, 128, 64); x.quadraticCurveTo(70, 98, 0, 78); x.fill();
       for (let i = 0; i < 5; i++) { x.fillStyle = 'rgba(255,230,160,0.5)'; x.beginPath(); const y0 = 40 + Math.random() * 48; x.moveTo(10, 64); x.lineTo(70 + Math.random() * 50, y0); x.lineTo(14, 68); x.fill(); }
+    } else if (kind === 'scorch') {
+      for (let i = 0; i < 40; i++) { const a = Math.random() * 6.283, d = Math.random() * 40, r = 10 + Math.random() * 24; const g = x.createRadialGradient(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 0, 64 + Math.cos(a) * d, 64 + Math.sin(a) * d, r);
+        g.addColorStop(0, 'rgba(15,12,10,0.35)'); g.addColorStop(1, 'rgba(15,12,10,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }
     } else if (kind === 'spark') {
       const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,230,1)'); g.addColorStop(0.3, 'rgba(255,200,100,0.8)'); g.addColorStop(1, 'rgba(255,120,20,0)');
       x.fillStyle = g; x.fillRect(0, 0, 128, 128);
@@ -76,7 +79,7 @@ class ParticlePool {
     this.life = new Float32Array(cap); this.max = new Float32Array(cap);
     this.size0 = new Float32Array(cap); this.size1 = new Float32Array(cap);
     this.grav = new Float32Array(cap); this.drag = new Float32Array(cap); this.a0 = new Float32Array(cap);
-    this.col = new Float32Array(cap * 3); this.ground = new Uint8Array(cap); this.rot = new Float32Array(cap); this.rotV = new Float32Array(cap);
+    this.col = new Float32Array(cap * 3); this.ground = new Uint8Array(cap); this.rot = new Float32Array(cap); this.rotV = new Float32Array(cap); this.hold = new Uint8Array(cap);
     const g = new THREE.BufferGeometry();
     const attr = (n) => new THREE.BufferAttribute(new Float32Array(cap * n), n).setUsage(THREE.DynamicDrawUsage);
     this.posAttr = attr(3); this.sizeAttr = attr(1); this.alphaAttr = attr(1); this.colAttr = attr(3); this.rotAttr = attr(1);
@@ -87,13 +90,13 @@ class ParticlePool {
     this.points = new THREE.Points(g, this.mat); this.points.frustumCulled = false; this.points.renderOrder = 5;
     scene.add(this.points);
   }
-  spawn(x, y, z, vx, vy, vz, { life = 1, size = 0.1, sizeEnd, gravity = 9.8, drag = 0, color = [1, 1, 1], alpha = 1, ground = true, spin = 0 } = {}) {
+  spawn(x, y, z, vx, vy, vz, { life = 1, size = 0.1, sizeEnd, gravity = 9.8, drag = 0, color = [1, 1, 1], alpha = 1, ground = true, spin = 0, hold = false } = {}) {
     if (this.n >= this.cap) return;
     const i = this.n++;
     this.p[i * 3] = x; this.p[i * 3 + 1] = y; this.p[i * 3 + 2] = z; this.v[i * 3] = vx; this.v[i * 3 + 1] = vy; this.v[i * 3 + 2] = vz;
     this.life[i] = life; this.max[i] = life; this.size0[i] = size; this.size1[i] = sizeEnd ?? size;
     this.grav[i] = gravity; this.drag[i] = drag; this.col[i * 3] = color[0]; this.col[i * 3 + 1] = color[1]; this.col[i * 3 + 2] = color[2];
-    this.a0[i] = alpha; this.ground[i] = ground ? 1 : 0; this.rot[i] = Math.random() * 6.28; this.rotV[i] = (Math.random() - 0.5) * spin;
+    this.a0[i] = alpha; this.ground[i] = ground ? 1 : 0; this.rot[i] = Math.random() * 6.28; this.rotV[i] = (Math.random() - 0.5) * spin; this.hold[i] = hold ? 1 : 0;
   }
   update(dt) {
     for (let i = 0; i < this.n; i++) {
@@ -109,8 +112,8 @@ class ParticlePool {
     for (let i = 0; i < this.n; i++) {
       const t = 1 - this.life[i] / this.max[i];
       P[i * 3] = this.p[i * 3]; P[i * 3 + 1] = this.p[i * 3 + 1]; P[i * 3 + 2] = this.p[i * 3 + 2];
-      S[i] = this.size0[i] + (this.size1[i] - this.size0[i]) * (1 - (1 - t) * (1 - t));
-      A[i] = this.a0[i] * (t < 0.08 ? t / 0.08 : 1 - (t - 0.08) / 0.92);
+      if (this.hold[i]) { const g = Math.min(1, t * 6); S[i] = this.size0[i] + (this.size1[i] - this.size0[i]) * (1 - (1 - g) * (1 - g)); A[i] = this.a0[i] * (t < 0.05 ? t / 0.05 : t > 0.75 ? Math.max(0, 1 - (t - 0.75) / 0.25) : 1); }
+      else { S[i] = this.size0[i] + (this.size1[i] - this.size0[i]) * (1 - (1 - t) * (1 - t)); A[i] = this.a0[i] * (t < 0.08 ? t / 0.08 : 1 - (t - 0.08) / 0.92); }
       C[i * 3] = this.col[i * 3]; C[i * 3 + 1] = this.col[i * 3 + 1]; C[i * 3 + 2] = this.col[i * 3 + 2]; R[i] = this.rot[i];
     }
     this.points.geometry.setDrawRange(0, this.n);
@@ -119,7 +122,7 @@ class ParticlePool {
   copy(from, to) {
     if (from === to) return;
     for (const arr of [this.p, this.v, this.col]) { arr[to * 3] = arr[from * 3]; arr[to * 3 + 1] = arr[from * 3 + 1]; arr[to * 3 + 2] = arr[from * 3 + 2]; }
-    for (const arr of [this.life, this.max, this.size0, this.size1, this.grav, this.drag, this.a0, this.ground, this.rot, this.rotV]) arr[to] = arr[from];
+    for (const arr of [this.life, this.max, this.size0, this.size1, this.grav, this.drag, this.a0, this.ground, this.rot, this.rotV, this.hold]) arr[to] = arr[from];
   }
   clear() { this.n = 0; this.points.geometry.setDrawRange(0, 0); }
 }
@@ -141,12 +144,12 @@ export class EffectsManager {
     this.scene = scene; this.setQuality(preset, bloodLevel);
     this.tex = { hole: decalTexture('hole'), blood: decalTexture('blood'), flash: decalTexture('flash'), flashSide: decalTexture('flashSide'), spark: decalTexture('spark'), smoke: smokeTexture() };
     this.normal = new ParticlePool(scene, 1500, {});                          // gotas e fragmentos (circulares)
-    this.smoke = new ParticlePool(scene, 900, { texture: this.tex.smoke });   // fumaça, poeira, névoa de sangue
+    this.smoke = new ParticlePool(scene, 1400, { texture: this.tex.smoke });   // fumaça, poeira, névoa de sangue
     this.add = new ParticlePool(scene, 900, { additive: true, texture: this.tex.spark }); // faíscas e brasas
     this.decals = []; this.decalIdx = 0;
     this.decalGeo = new THREE.PlaneGeometry(1, 1);
     const dmat = (map, rough) => new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, roughness: rough });
-    this.holeMat = dmat(this.tex.hole, 1); this.bloodMat = dmat(this.tex.blood, 0.3);
+    this.holeMat = dmat(this.tex.hole, 1); this.bloodMat = dmat(this.tex.blood, 0.3); this.scorchMat = dmat(decalTexture('scorch'), 1);
     // detritos 3D (lascas de concreto, madeira, metal) com física
     this.debrisCap = 260; this.debris = []; this.debrisIdx = 0;
     const dg = new THREE.DodecahedronGeometry(0.024, 0); dg.scale(1, 0.6, 0.8);
@@ -183,7 +186,7 @@ export class EffectsManager {
     let d;
     if (this.decals.length < this.maxDecals) { d = new THREE.Mesh(this.decalGeo, null); d.renderOrder = 1; this.scene.add(d); this.decals.push(d); }
     else { d = this.decals[this.decalIdx]; this.decalIdx = (this.decalIdx + 1) % this.decals.length; }
-    d.material = kind === 'blood' ? this.bloodMat : this.holeMat;
+    d.material = kind === 'blood' ? this.bloodMat : kind === 'scorch' ? this.scorchMat : this.holeMat;
     d.position.set(x + nx * 0.01, y + ny * 0.01, z + nz * 0.01);
     d.lookAt(x + nx, y + ny, z + nz); d.rotateZ(Math.random() * Math.PI * 2);
     d.scale.setScalar(size); d.visible = true;
@@ -258,6 +261,48 @@ export class EffectsManager {
     }
   }
 
+  // explosão HE: bola de fogo, onda de poeira, fumaça escura, lascas, faíscas, luz forte, marca no chão
+  explosion(x, y, z, scale = 1) {
+    const q = this.q, cy = Math.max(0.2, y);
+    for (let i = 0; i < Math.round(26 * q * scale); i++) {
+      const a = Math.random() * 6.283, b = Math.random() * 1.4, s = (2 + Math.random() * 4) * scale;
+      this.add.spawn(x, cy, z, Math.cos(a) * Math.cos(b) * s, Math.sin(b) * s + 1, Math.sin(a) * Math.cos(b) * s, { life: 0.25 + Math.random() * 0.3, size: 0.9 * scale, sizeEnd: 2.2 * scale, gravity: -2, drag: 4, color: [1, 0.55 + Math.random() * 0.3, 0.2], ground: false });
+    }
+    for (let i = 0; i < Math.round(22 * q * scale); i++) {
+      const a = Math.random() * 6.283, s = (1 + Math.random() * 3) * scale;
+      this.smoke.spawn(x, cy + Math.random() * 0.6, z, Math.cos(a) * s, 0.8 + Math.random() * 2.2, Math.sin(a) * s, { life: 2.5 + Math.random() * 2.5, size: 0.8 * scale, sizeEnd: (3.5 + Math.random() * 2) * scale, gravity: -0.25, drag: 1.4, color: [0.24, 0.22, 0.2], alpha: 0.8, ground: false, spin: 0.6 });
+    }
+    for (let i = 0; i < Math.round(14 * q * scale); i++) { const a = Math.random() * 6.283, s = 4 + Math.random() * 4; this.smoke.spawn(x, 0.15, z, Math.cos(a) * s * scale, 0.2, Math.sin(a) * s * scale, { life: 1.6, size: 0.4, sizeEnd: 2.2 * scale, gravity: 0, drag: 3, color: [0.78, 0.68, 0.52], alpha: 0.6, ground: false, spin: 1 }); }
+    for (let i = 0; i < Math.round(16 * q * scale); i++) { const a = Math.random() * 6.283, s = 4 + Math.random() * 7; this.spawnDebris(x, cy, z, Math.cos(a) * s, 3 + Math.random() * 6, Math.sin(a) * s, [0.35, 0.3, 0.25], 1 + Math.random()); }
+    for (let i = 0; i < Math.round(30 * q * scale); i++) { const a = Math.random() * 6.283, b = Math.random() * 1.2, s = 8 + Math.random() * 10; this.add.spawn(x, cy, z, Math.cos(a) * Math.cos(b) * s, Math.sin(b) * s, Math.sin(a) * Math.cos(b) * s, { life: 0.3 + Math.random() * 0.5, size: 0.05, sizeEnd: 0.01, gravity: 9, color: [1, 0.8, 0.45] }); }
+    const f = this.flashes[this.flashIdx++ % this.flashes.length]; f.light.position.set(x, cy + 0.5, z); f.light.intensity = 60 * scale; f.light.distance = 25 * scale; f.life = 0.16;
+    this.addDecal('scorch', x, 0, z, 0, 1, 0, 2.8 * scale);
+  }
+
+  flashBurst(x, y, z) {
+    const f = this.flashes[this.flashIdx++ % this.flashes.length]; f.light.position.set(x, y + 0.3, z); f.light.intensity = 120; f.light.distance = 30; f.life = 0.09;
+    this.add.spawn(x, y + 0.1, z, 0, 0, 0, { life: 0.12, size: 3.5, sizeEnd: 1, gravity: 0, color: [1, 1, 0.95], ground: false });
+    for (let i = 0; i < Math.round(12 * this.q); i++) { const a = Math.random() * 6.283; this.add.spawn(x, y, z, Math.cos(a) * 6, Math.random() * 5, Math.sin(a) * 6, { life: 0.25, size: 0.05, gravity: 8, color: [1, 1, 0.85] }); }
+    for (let i = 0; i < 4; i++) this.smoke.spawn(x, y + 0.1, z, (Math.random() - 0.5), 0.6, (Math.random() - 0.5), { life: 2, size: 0.3, sizeEnd: 1.4, gravity: -0.2, drag: 1.5, color: [0.85, 0.85, 0.85], alpha: 0.4, ground: false });
+  }
+
+  // headshot: explosão de sangue em leque, névoa densa, gotas grossas e jatos na parede atrás
+  headshotBurst(x, y, z, dir, world) {
+    const b = this.blood; if (b <= 0) return;
+    for (let i = 0; i < Math.round(55 * b * this.q); i++) {
+      const s = 2.5 + Math.random() * 6, spread = 1.1;
+      this.normal.spawn(x, y, z, (dir.x + (Math.random() - 0.5) * spread) * s, (0.4 + Math.random() * 0.9) * s * 0.7, (dir.z + (Math.random() - 0.5) * spread) * s,
+        { life: 0.6 + Math.random() * 0.6, size: 0.025 + Math.random() * 0.05, gravity: 9.8, color: [0.32 + Math.random() * 0.2, 0.01, 0.015] });
+    }
+    for (let i = 0; i < Math.round(10 * b * this.q); i++)
+      this.smoke.spawn(x, y, z, dir.x * (1 + Math.random() * 2.5) + (Math.random() - 0.5), 0.3 + Math.random() * 0.8, dir.z * (1 + Math.random() * 2.5) + (Math.random() - 0.5),
+        { life: 0.9 + Math.random() * 0.5, size: 0.2, sizeEnd: 1.1 + Math.random() * 0.6, gravity: 0.5, drag: 3, color: [0.5, 0.03, 0.03], alpha: 0.85, ground: false, spin: 1.5 });
+    if (world && b >= 0.35) for (let k = 0; k < 3; k++) {
+      const dx = dir.x + (Math.random() - 0.5) * 0.5, dy = (Math.random() - 0.3) * 0.6, dz = dir.z + (Math.random() - 0.5) * 0.5, l = Math.hypot(dx, dy, dz);
+      const h = world.raycast(x, y, z, dx / l, dy / l, dz / l, 5); if (h) this.addDecal('blood', h.x, h.y, h.z, h.nx, h.ny, h.nz, 0.6 + Math.random() * 0.6);
+    }
+  }
+
   bloodPool(x, z) { if (this.blood >= 0.7) this.addDecal('blood', x, 0, z, 0, 1, 0, 1.2 + Math.random() * 0.6); }
 
   // traçante que viaja a ~420 m/s com rastro de 2,2 m
@@ -316,7 +361,7 @@ export class EffectsManager {
       const h = Math.min(head, t.len);
       t.m.position.copy(t.a).addScaledVector(t.d, tail); t.m.scale.set(1, 1, Math.max(0.05, h - tail));
     }
-    for (const f of this.flashes) if (f.life > 0) { f.life -= dt; if (f.life <= 0) { f.f.visible = false; f.light.intensity = 0; } }
+    for (const f of this.flashes) if (f.life > 0) { f.life -= dt; if (f.life <= 0) { f.f.visible = false; f.light.intensity = 0; f.light.distance = 9; } }
     for (const s of this.shells) if (s.life > 0) {
       s.life -= dt; s.v.y -= 9.8 * dt; s.m.position.addScaledVector(s.v, dt);
       s.m.rotation.x += s.spin.x * dt; s.m.rotation.y += s.spin.y * dt; s.m.rotation.z += s.spin.z * dt;

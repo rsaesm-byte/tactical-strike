@@ -3,7 +3,8 @@
 
 export class RoundManager {
   constructor(opts) {
-    this.o = { roundsToWin: 5, freezeTime: 5, roundTime: 115, roundEndDelay: 5, ...opts };
+    this.o = { roundsToWin: 5, freezeTime: 5, roundTime: 115, roundEndDelay: 5, bomb: false, bombTime: 40, ...opts };
+    this.bombPlanted = false; this.bombTimer = 0; this.bombDefused = false;
     this.score = { atk: 0, def: 0 };
     this.round = 0;
     this.phase = 'idle';
@@ -22,6 +23,7 @@ export class RoundManager {
     this.round++;
     this.phase = 'freeze';
     this.timer = this.o.freezeTime;
+    this.bombPlanted = false; this.bombTimer = 0; this.bombDefused = false;
     this.emit('roundPrepare', { round: this.round });
   }
 
@@ -34,10 +36,17 @@ export class RoundManager {
       return;
     }
     if (this.phase === 'live') {
-      if (alive.atk === 0 && alive.def === 0) return this.endRound('def', 'Eliminação mútua — vantagem dos defensores');
-      if (alive.atk === 0) return this.endRound('def', 'Atacantes eliminados');
-      if (alive.def === 0) return this.endRound('atk', 'Defensores eliminados');
-      if (this.timer <= 0) return this.endRound('def', 'Tempo esgotado');
+      if (this.bombPlanted) {
+        // com a bomba plantada o relógio do round para; vale o tempo da bomba
+        this.timer += dt; this.bombTimer -= dt;
+        if (this.bombTimer <= 0) return this.endRound('atk', 'A bomba explodiu', 'explode');
+        if (alive.def === 0) return this.endRound('atk', 'Contra-Terroristas eliminados');
+        return;
+      }
+      if (alive.atk === 0 && alive.def === 0) return this.endRound('def', 'Eliminação mútua — vantagem dos Contra-Terroristas');
+      if (alive.atk === 0) return this.endRound('def', 'Terroristas eliminados');
+      if (alive.def === 0) return this.endRound('atk', 'Contra-Terroristas eliminados');
+      if (this.timer <= 0) return this.endRound('def', this.o.bomb ? 'Tempo esgotado — bomba não foi plantada' : 'Tempo esgotado');
       return;
     }
     if (this.phase === 'end' && this.timer <= 0) {
@@ -48,11 +57,14 @@ export class RoundManager {
     }
   }
 
-  endRound(winner, reason) {
+  plantBomb() { if (this.phase !== 'live' || this.bombPlanted) return false; this.bombPlanted = true; this.bombTimer = this.o.bombTime; this.emit('bombPlanted', {}); return true; }
+  defuseBomb() { if (!this.bombPlanted || this.phase !== 'live') return false; this.bombDefused = true; this.endRound('def', 'Bomba desarmada', 'defuse'); return true; }
+
+  endRound(winner, reason, kind = '') {
     this.score[winner]++;
     this.lastWinner = winner; this.lastReason = reason;
     this.phase = 'end';
     this.timer = this.o.roundEndDelay;
-    this.emit('roundEnd', { winner, reason, score: { ...this.score }, round: this.round });
+    this.emit('roundEnd', { winner, reason, kind, planted: this.bombPlanted, score: { ...this.score }, round: this.round });
   }
 }

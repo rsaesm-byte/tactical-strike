@@ -65,8 +65,8 @@ function pause(v) {
 game.onMatchEnd = (r) => { input.enabled = false; hud.show(false); $('touch').classList.add('hidden'); if (document.pointerLockElement) document.exitPointerLock(); menu.showMatchEnd(r); };
 
 // perder o pointer lock durante a partida (ESC do navegador) = pausa
-input.onLockChange = (locked) => { if (!locked && game.running && !game.paused && !input.dragLook) pause(true); };
-addEventListener('keydown', (e) => { if (e.code === 'Escape' && game.running && (input.dragLook || !document.pointerLockElement)) pause(!game.paused); });
+input.onLockChange = (locked) => { if (!locked && game.running && !game.paused && !input.dragLook && !game.buyOpen && game.player?.alive !== undefined) pause(true); };
+addEventListener('keydown', (e) => { if (e.code !== 'Escape' || !game.running) return; if (game.buyOpen) { game.closeBuyMenu(); return; } if (input.dragLook || !document.pointerLockElement) pause(!game.paused); });
 addEventListener('visibilitychange', () => { if (document.hidden && game.running) pause(true); });
 
 $('btn-resume').addEventListener('click', () => pause(false));
@@ -74,7 +74,6 @@ $('btn-quit').addEventListener('click', toMenu);
 $('btn-pause-settings').addEventListener('click', () => { $('pause').classList.remove('show'); returnToPause = true; menu.show(true); menu.open('settings'); addBackButton(); });
 $('btn-again').addEventListener('click', () => startMatch(settings.data.lastMatch));
 $('btn-end-menu').addEventListener('click', toMenu);
-document.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => game.buyPrimary(b.dataset.buy)));
 
 // botão "voltar ao jogo" quando as configurações são abertas pela pausa
 function addBackButton() {
@@ -93,6 +92,9 @@ input.bindTouchUI($('touch'), {
   buy: () => { game.touchBuy = true; },
   score: () => { game.touchScore = !game.touchScore; },
   pause: () => pause(true),
+  use: () => { game.touchUse = true; },
+  useUp: () => { game.touchUse = false; },
+  nade: () => { game.touchNade = true; },
 });
 
 function tryFullscreen() { const el = document.documentElement; try { (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el).catch?.(() => {}); screen.orientation?.lock?.('landscape').catch(() => {}); } catch { /* opcional */ } }

@@ -5,7 +5,7 @@ import { DEFAULT_BINDINGS } from '../player/input.js';
 
 const $ = (id) => document.getElementById(id);
 const ACTION_LABELS = { forward: 'Frente', back: 'Trás', left: 'Esquerda', right: 'Direita', jump: 'Pular', crouch: 'Agachar', walk: 'Andar em silêncio',
-  reload: 'Recarregar', inspect: 'Inspecionar', buy: 'Escolher arma', slot1: 'Arma primária', slot2: 'Pistola', slot3: 'Faca', last: 'Última arma', score: 'Placar' };
+  reload: 'Recarregar', inspect: 'Inspecionar', buy: 'Menu de compra', slot4: 'Granadas', use: 'Plantar / desarmar / pegar', drop: 'Soltar arma', slot1: 'Arma primária', slot2: 'Pistola', slot3: 'Faca', last: 'Última arma', score: 'Placar' };
 
 export class Menu {
   constructor({ settings, stats, audio, onStart, onSettingsChange }) {
@@ -34,15 +34,15 @@ export class Menu {
     $('m-diff-enemy').value = last.diffEnemy || 3; $('m-diff-ally').value = last.diffAlly || 3;
     if (last.team) $('m-team').value = last.team; if (last.allies !== undefined) $('m-allies').value = last.allies; if (last.enemies) $('m-enemies').value = last.enemies;
     if (last.roundsToWin) $('m-rounds').value = last.roundsToWin; if (last.roundTime) $('m-time').value = last.roundTime;
-    $('m-primary').value = this.settings.data.lastPrimary || 'rifle'; $('m-mixed').checked = !!last.mixed; $('m-ff').checked = !!last.friendlyFire;
+    if (last.mode) $('m-mode').value = last.mode; if (last.economy) $('m-eco').value = last.economy; $('m-mixed').checked = !!last.mixed; $('m-ff').checked = !!last.friendlyFire;
     document.querySelectorAll('#panel-play input[type=range]').forEach((r) => { const o = r.nextElementSibling; const upd = () => { o.textContent = r.value; }; r.addEventListener('input', upd); upd(); });
     $('btn-start').addEventListener('click', () => {
       const cfg = {
-        team: $('m-team').value, primary: $('m-primary').value, allies: +$('m-allies').value, enemies: +$('m-enemies').value,
+        team: $('m-team').value, mode: $('m-mode').value, economy: $('m-eco').value, allies: +$('m-allies').value, enemies: +$('m-enemies').value,
         diffEnemy: +$('m-diff-enemy').value, diffAlly: +$('m-diff-ally').value, roundsToWin: +$('m-rounds').value, roundTime: +$('m-time').value,
         mixed: $('m-mixed').checked, friendlyFire: $('m-ff').checked,
       };
-      this.settings.set('lastMatch', cfg); this.settings.set('lastPrimary', cfg.primary);
+      this.settings.set('lastMatch', cfg);
       this.onStart(cfg);
     });
   }
@@ -142,10 +142,10 @@ export class Menu {
 
   showMatchEnd({ won, score, actors, team }) {
     $('end-title').textContent = won ? 'Vitória' : 'Derrota'; $('end-title').className = won ? 'win' : 'lose';
-    $('end-score').innerHTML = `<span style="color:#e9a24c">${score.atk}</span> : <span style="color:#66a6ee">${score.def}</span> <small style="font-size:14px;color:#888">(você: ${team === 'atk' ? 'Atacantes' : 'Defensores'})</small>`;
+    $('end-score').innerHTML = `<span style="color:#e9a24c">${score.atk}</span> : <span style="color:#66a6ee">${score.def}</span> <small style="font-size:14px;color:#888">(você: ${team === 'atk' ? 'Terroristas' : 'Contra-Terroristas'})</small>`;
     const sorted = [...actors].sort((a, b) => b.score - a.score);
     $('end-board').innerHTML = `<table><tr><th>Jogador</th><th>Equipe</th><th>E</th><th>M</th><th>A</th><th>Pts</th></tr>${sorted.map((a) =>
-      `<tr style="${a.isBot ? '' : 'color:#e0a63a'}"><td>${a.name}${a.isBot ? ` <small style="color:#777">${a.diff.name}</small>` : ''}</td><td>${a.team === 'atk' ? 'ATK' : 'DEF'}</td><td>${a.kills}</td><td>${a.deaths}</td><td>${a.assists}</td><td>${a.score}</td></tr>`).join('')}</table>`;
+      `<tr style="${a.isBot ? '' : 'color:#e0a63a'}"><td>${a.name}${a.isBot ? ` <small style="color:#777">${a.diff.name}</small>` : ''}</td><td>${a.team === 'atk' ? 'TR' : 'CT'}</td><td>${a.kills}</td><td>${a.deaths}</td><td>${a.assists}</td><td>${a.score}</td></tr>`).join('')}</table>`;
     $('match-end').classList.add('show');
   }
 }

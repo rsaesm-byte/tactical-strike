@@ -25,11 +25,11 @@ with sync_playwright() as p:
     saved = pg.evaluate('() => [window.__TS.settings.data.sensitivity, window.__TS.settings.data.graphics]')
     check('configuracoes_persistem_apos_recarregar', saved == [2.4, 'medio'], saved)
     # --- partida curta 1v1 para testar mecânicas ---
-    pg.click('[data-panel=play]'); pg.select_option('#m-primary', 'sniper'); pg.select_option('#m-rounds', '3')
+    pg.click('[data-panel=play]'); pg.select_option('#m-eco', 'infinite'); pg.select_option('#m-mode', 'bomb'); pg.select_option('#m-rounds', '3')
     pg.eval_on_selector('#m-allies', 'e => { e.value = 0; e.dispatchEvent(new Event("input")); }')
     pg.eval_on_selector('#m-enemies', 'e => { e.value = 1; e.dispatchEvent(new Event("input")); }')
     pg.click('#btn-start'); pg.wait_for_timeout(300)
-    pg.evaluate('window.__TS.externalStepping = true; window.__TS.bots[0].update = () => {}; window.__TS.debugStep(320)')
+    pg.evaluate('window.__TS.externalStepping = true; window.__TS.bots[0].update = () => {}; window.__TS.debugStep(20); window.__TS.playerBuy("sniper"); window.__TS.debugStep(300)')
     r = pg.evaluate('''() => { const g = window.__TS, p = g.player, i = g.input, out = {};
       out.primary = p.weapon.def.id;
       i.mouse.rightPressed = true; g.debugStep(1); g.debugStep(30); out.scoped = p.scoped; out.fovScoped = g.camera.fov;
@@ -57,7 +57,46 @@ with sync_playwright() as p:
     check('movimento_w', r['walked'] > 3, r['walked'])
     check('faca_elimina_bot', r['knifeKilled'] and r['kills'] == 1, {k: r[k] for k in ('swings', 'phase', 'playerAlive', 'enemyHp')})
     pg.evaluate('window.__TS.render(true)'); pg.screenshot(path=f'{OUT}/f_knife.png')
+    # --- compra, granadas, bomba, headshot e minimapa (nova partida 1v1 contra CT, modo bomba) ---
+    pg.evaluate('''() => { const g = window.__TS; g.startMatch({ team: 'atk', mode: 'bomb', economy: 'infinite', allies: 0, enemies: 1, diffEnemy: 3, diffAlly: 3, roundsToWin: 3, roundTime: 115, mixed: false, friendlyFire: false });
+        g.bots[0].update = () => {}; g.debugStep(10); }''')
+    bm = pg.evaluate('''() => { const g = window.__TS, i = g.input, p = g.player; i.pressed.add('KeyB'); g.debugStep(1); const open = g.buyOpen && getComputedStyle(document.getElementById('buy-menu')).display !== 'none';
+        const m0 = p.money; g.playerBuy('k47'); g.playerBuy('he'); g.playerBuy('smoke'); g.playerBuy('flash'); g.playerBuy('vestHelmet');
+        const items = document.querySelectorAll('#bm-items [data-item]').length; i.pressed.add('KeyB'); g.debugStep(1);
+        return { open, closed: !g.buyOpen, spent: m0 - p.money, primary: p.inventory[1]?.def.id, nades: p.grenades.slice(), armor: p.armor, helmet: p.helmet, items }; }''')
+    check('menu_de_compra_B', bm['open'] and bm['closed'] and bm['primary'] == 'k47' and bm['spent'] == 2700 + 300 + 300 + 200 + 1000 and bm['armor'] == 100 and bm['helmet'], bm)
+    pg.evaluate('window.__TS.debugStep(300)')
+    he = pg.evaluate('''() => { const g = window.__TS, p = g.player, e = g.bots[0], i = g.input;
+        p.x = -20; p.z = 0; p.yaw = -Math.PI / 2; p.pitch = -0.1; e.x = -16.5; e.z = 0; e.armor = 0; e.health = 100; g.debugStep(2);
+        p.grenadeIdx = p.grenades.indexOf('he'); p.refreshGrenadeSlot(); p.slot = 4; p.inventory[4].equipping = 0; p.showWeapon();
+        i.mouse.right = true; g.debugStep(10); i.mouse.right = false; g.debugStep(150);
+        return { hp: e.health, alive: e.alive, nadesLeft: p.grenades.length }; }''')
+    check('granada_HE_causa_dano', he['hp'] < 100 or not he['alive'], he)
+    sm = pg.evaluate('''() => { const g = window.__TS, p = g.player, e = g.bots[0]; e.alive = true; e.health = 100; e.x = 30; e.z = 0;
+        p.x = -20; p.z = 0; p.yaw = -Math.PI / 2; p.pitch = -0.25; p.grenades.push('smoke'); p.grenadeIdx = p.grenades.indexOf('smoke'); p.refreshGrenadeSlot(); p.slot = 4;
+        g.throwGrenade(p, true); g.debugStep(300);
+        const s = g.grenades.smokes[0]; if (!s) return { smoke: false };
+        return { smoke: true, blocks: g.smokeBlocks(s.x - 8, 1.6, s.z, s.x + 8, 1.6, s.z), clear: g.smokeBlocks(s.x - 8, 1.6, s.z + 12, s.x + 8, 1.6, s.z + 12), r: +s.r.toFixed(2) }; }''')
+    pg.evaluate('window.__TS.render(true)'); pg.screenshot(path=f'{OUT}/f_smoke.png')
+    check('fumaca_bloqueia_visao', sm.get('smoke') and sm['blocks'] and not sm['clear'], sm)
+    fl = pg.evaluate('''() => { const g = window.__TS, e = g.bots[0]; e.x = 10; e.z = 14; e.yaw = Math.PI / 2; e.pitch = 0; e.blindT = 0;
+        g.grenades.throw(g.player, 'flash', 6, 1.5, 14, 0, 0.1, 0, 1); g.debugStep(110); return { blind: +(e.blindT || 0).toFixed(2), isBlind: g.isBlinded(e) }; }''')
+    check('flash_cega_bot_olhando', fl['blind'] > 1 and fl['isBlind'], fl)
+    bomb = pg.evaluate('''() => { const g = window.__TS, p = g.player, i = g.input; g.grenades.reset(); g.debugStep(1);
+        if (!p.hasBomb) { g.bomb.assign(p); } const site = g.mapDef.sites[0]; p.x = site.x; p.z = site.z; p.y = 0;
+        i.down.add('KeyE'); g.debugStep(60); const mid = document.getElementById('progress').style.display; g.debugStep(160); i.down.delete('KeyE');
+        const planted = g.rounds.bombPlanted; const e = g.bots[0]; e.alive = true; e.health = 100; e.x = site.x + 0.5; e.z = site.z; e.hasKit = true;
+        e.acting = true; e.state = 'defuse'; for (let n = 0; n < 400 && g.rounds.phase === 'live'; n++) g.debugStep(1);
+        return { planted, progressShown: mid === 'block', phase: g.rounds.phase, winner: g.rounds.lastWinner, reason: g.rounds.lastReason }; }''')
+    check('bomba_plantar_e_desarmar', bomb['planted'] and bomb['progressShown'] and bomb['winner'] == 'def' and bomb['reason'] == 'Bomba desarmada', bomb)
+    hs = pg.evaluate('''() => { const g = window.__TS; g.debugStep(400); const e = g.bots.find((b) => b.alive) || g.bots[0]; e.alive = true; e.health = 100;
+        g.handleKill(e, g.player, g.WEAPONS.k47, true, { x: 1, y: 0, z: 0 }); return { toon: getComputedStyle(document.getElementById('toon')).display !== 'none' }; }''')
+    pg.wait_for_timeout(250); pg.screenshot(path=f'{OUT}/f_headshot_toon.png')
+    check('headshot_cartoon', hs['toon'], hs)
+    mm = pg.evaluate('''() => { const g = window.__TS; const e = g.bots[0]; e.alive = true; g.emitSound(e, 55, 'shot'); return { pings: g.minimapPings.length, shot: g.lastShotAt.has(e) }; }''')
+    check('minimapa_mostra_quem_atira', mm['pings'] > 0 and mm['shot'], mm)
     # --- fim de partida e estatísticas ---
+    pg.evaluate('''() => { const g = window.__TS; g.startMatch({ team: 'atk', mode: 'elim', economy: 'comp', allies: 0, enemies: 1, diffEnemy: 1, diffAlly: 1, roundsToWin: 3, roundTime: 115, mixed: false, friendlyFire: false }); g.bots[0].update = () => {}; }''')
     end = pg.evaluate('''() => { const g = window.__TS; let guard = 0;
       while (g.running && guard++ < 60) { for (const b of g.bots) if (b.alive) { b.health = 0; b.alive = false; } g.debugStep(400); }
       return { running: g.running, shown: document.getElementById('match-end').classList.contains('show'), title: document.getElementById('end-title').textContent,

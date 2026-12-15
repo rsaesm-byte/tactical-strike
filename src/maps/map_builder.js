@@ -79,6 +79,7 @@ export function buildMap(scene, def, preset) {
   merged(decoGroups.rings, pbrMaterial('metal'), false);
   merged(decoGroups.trunks, new THREE.MeshStandardMaterial({ color: 0x7a5c3e, roughness: 0.95 }));
   merged(decoGroups.leaves, new THREE.MeshStandardMaterial({ color: 0x4f6b2c, roughness: 0.8, side: THREE.DoubleSide }));
+  for (const site of def.sites || []) addSiteMarker(group, site);
   addSkyline(group);
   addInteriorLights(group, preset);
   scene.add(group);
@@ -174,4 +175,15 @@ function addInteriorLights(group, preset) {
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), bulbMat); bulb.position.set(x, 3.65, z); group.add(bulb);
     const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.7, 4), new THREE.MeshBasicMaterial({ color: 0x111111 })); cord.position.set(x, 4.05, z); group.add(cord);
   }
+}
+
+// letra do bombsite pintada no chão (spray) + borda tracejada da área
+function addSiteMarker(group, site) {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+  x.strokeStyle = 'rgba(190,40,30,0.55)'; x.lineWidth = 6; x.setLineDash([18, 14]); x.beginPath(); x.arc(128, 128, 120, 0, 7); x.stroke();
+  x.font = 'bold 150px Impact, Arial Black, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = 'rgba(170,30,25,0.75)'; x.shadowColor = 'rgba(120,10,10,0.6)'; x.shadowBlur = 10; x.fillText(site.name, 128, 138);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(site.r * 2, site.r * 2), new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }));
+  m.rotation.x = -Math.PI / 2; m.position.set(site.x, 0.02, site.z); m.receiveShadow = true; group.add(m);
 }

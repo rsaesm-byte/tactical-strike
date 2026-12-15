@@ -1,5 +1,15 @@
 # Relatório de testes — 15/12/2026
 
+## Rodada v0.3.0 (compra, granadas, bomba, headshot)
+- `npm test`: **27/27** (10 novos: arsenal completo, compra/limites, arma substituída cai, economia e bônus de derrota,
+  sobreviventes mantêm itens, troca de granadas, compra dos bots, escopeta cartucho a cartucho, regras da bomba, arremesso).
+- `tests/browser_features.py`: **20/20** (novos: menu B compra e desconta, HE causa dano, fumaça bloqueia visão e não bloqueia fora dela,
+  flash cega bot olhando, plantar com E + desarme com kit encerra round "Bomba desarmada", cartoon do headshot, minimapa com quem atira).
+- Partidas só de bots no modo bomba com economia: 4 partidas completas, bots compraram armas primárias e jogaram 72 granadas,
+  4 bombas plantadas; nenhum erro de console, nenhum bot fora do mapa.
+- Revisão visual: menu de compra, 6 novos viewmodels, explosão, bomba plantada no site A, fumaça e fogo, cartoon.
+- Não testado: voz do headshot em celular real (depende da síntese de fala do aparelho; sem ela toca um jingle).
+
 ## Rodada v0.2.1 (botão Atualizar)
 - `tests/browser_features.py`: **13/13** — novo teste `botao_atualizar`: mostra "atualizada" sem versão nova; com `version.json` simulado (9.9.9) destaca o botão e, ao clicar, recarrega em `?v=9.9.9`. Sem erros de console.
 

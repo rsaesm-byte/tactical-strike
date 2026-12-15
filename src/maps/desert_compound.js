@@ -63,6 +63,7 @@ export function defineDesertCompound() {
    [-15, 10.6], [15, 10.6], [-10.5, -18], [10.5, -19], [-34.5, 22], [34.5, -15], [0, 10.2], [-38, -16],
    [38, 16], [-12, 25.8], [12, 26], [28, -26]].forEach(([x, z]) => crate(x, z));
   crate(-22, -3.2, 0.9, 1.1); crate(22, 3.2, 0.9, 1.1); crate(0, 10.2, 0.8, 1.1);
+  crate(28.6, 10.6); crate(29.7, 10.6); crate(29.2, 10.6, 0.9, 1.1); crate(31.5, -13.2); crate(27.2, -19.6, 1.2);
   [[-16.5, 10.4], [16.5, 10.3], [-27.5, -10.5], [27, 10.8], [1.2, 10.9], [-6.2, 26.5], [30, 26], [-30, -26.5], [40, -18]].forEach(([x, z]) => barrel(x, z));
 
   // Palmeiras (tronco é colisor)
@@ -90,9 +91,12 @@ export function defineDesertCompound() {
     { name: 'Travessa Sul', x: -10, z: -26, w: 0.5 }, { name: 'Travessa Sul Leste', x: 10, z: -26, w: 0.5 },
     { name: 'Portão Oeste', x: -30, z: 0, w: 0.8 }, { name: 'Portão Leste', x: 30, z: 0, w: 0.8 },
     { name: 'Caixas Oeste', x: -20, z: 0, w: 1 }, { name: 'Caixas Leste', x: 20, z: 0, w: 1 },
+    { name: 'Bomb A', x: 26, z: 8, w: 1.2 }, { name: 'Bomb B', x: 29.5, z: -16.5, w: 1.2 },
   ];
+  // bombsites (área circular onde a bomba pode ser plantada)
+  const sites = [{ name: 'A', x: 26, z: 8, r: 4.5 }, { name: 'B', x: 29.5, z: -16.5, r: 4.2 }];
 
-  return { id: 'desert_compound', name: 'Desert Compound', solids, deco, spawns, waypoints,
+  return { id: 'desert_compound', name: 'Desert Compound', solids, deco, spawns, waypoints, sites,
     bounds: { minX: -44.5, maxX: 44.5, minZ: -28, maxZ: 28 },
     sun: { dir: [-0.55, 0.62, -0.35], color: 0xfff0d6, intensity: 3.2 },
     fog: { color: 0xd9c4a0, near: 40, far: 150 }, ground: 'sand' };

@@ -1,6 +1,6 @@
 # DEVELOPMENT STATUS
 
-**Versão:** 0.2.0 — armas, efeitos de tiro e personagens aprimorados · **Data:** 15/12/2026
+**Versão:** 0.3.0 — compra estilo CS, granadas, modo bomba e headshot · **Data:** 15/12/2026
 **Fase atual:** Fases 01–03 concluídas; início parcial da Fase 04 (IA) já entregue.
 
 ## Funcionando de verdade (executado e testado)
@@ -25,12 +25,14 @@
 - Estatísticas locais versionadas com gráfico e tabela por arma; tela de fim de partida.
 - Celular: analógico, mira por arraste, botões de tiro/luneta/pulo/agachar/recarga/troca/escolha/placar/pausa.
 
+## Concluído na 0.3.0
+Compra (B) com 17 armas + equipamento + 5 granadas, economia competitiva, granadas completas (jogador e bots), modo bomba
+com bots plantando/desarmando, headshot com cartoon e voz, minimapa com tiros, armas no chão.
+
 ## Em andamento / próximas tarefas
-1. Fase 04 restante: granadas para bots e jogador (HE, smoke volumétrica, flash, molotov, decoy) — fumaça precisa integrar `smokeBlocks()` que a IA já consulta.
-2. Fase 05: economia (dinheiro, recompensas, loja com 9 categorias), SMG, escopeta, metralhadora, colete/capacete compráveis, descarte e coleta de armas (G/E).
-3. Modo Deathmatch e Team Deathmatch (reaproveitam RoundManager com respawn).
-4. Modo objetivo (instalar/desarmar dispositivo) no modo clássico.
-5. Mais mapas: Industrial Blacksite, Urban Lockdown, Frozen Outpost, Training Facility.
+1. Troca de lados no meio da partida (como no competitivo) e mais um bombsite com rota alternativa.
+2. Modo Deathmatch e Team Deathmatch (reaproveitam RoundManager com respawn).
+3. Mais mapas: Industrial Blacksite, Urban Lockdown, Frozen Outpost, Training Facility.
 6. Progressão (XP, patentes, desafios, skins), perfil.
 
 ## Bugs e limitações conhecidos

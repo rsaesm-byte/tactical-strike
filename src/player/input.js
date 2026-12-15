@@ -105,7 +105,7 @@ export class Input {
         if (act === 'fire') { this.touch.fire = true; this.touch.firePressed = true; lookId = t.identifier; lx = t.clientX; ly = t.clientY; }
         else handlers[act]?.();
       }, { passive: false });
-      b.addEventListener('touchend', (e) => { e.preventDefault(); b.classList.remove('on'); if (act === 'fire') this.touch.fire = false; if (act === 'crouch') handlers.crouchUp?.(); });
+      b.addEventListener('touchend', (e) => { e.preventDefault(); b.classList.remove('on'); if (act === 'fire') this.touch.fire = false; if (act === 'crouch') handlers.crouchUp?.(); if (act === 'use') handlers.useUp?.(); });
     });
   }
 }

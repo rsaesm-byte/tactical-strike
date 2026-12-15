@@ -101,6 +101,20 @@ export class Bot extends Actor {
       investigate: !this.target && this.heard && now - this.heard.t < 6 ? 0.55 + this.aggression * 0.2 : 0,
       advance: 0.35,
     };
+    // objetivos do modo bomba
+    const bomb = game.bomb, bombMode = game.cfg?.mode === 'bomb' && bomb;
+    if (bombMode) {
+      const urgent = game.rounds.bombPlanted;
+      if (this.team === 'atk') {
+        if (this.hasBomb) scores.plant = this.target ? 0.4 : 1.25;                 // levar e plantar
+        if (bomb.dropped && game.isNearestToBomb?.(this)) scores.getbomb = this.target ? 0.5 : 1.3;
+        if (urgent) scores.guard = this.target ? 0.3 : 0.95;                        // proteger a bomba plantada
+      } else if (urgent) {
+        const dist = Math.hypot(bomb.planted.x - this.x, bomb.planted.z - this.z);
+        scores.retake = this.target ? 0.6 : 1.2;                                    // ir até a bomba
+        if (dist < 1.4) scores.defuse = this.target ? 0.5 + (game.rounds.bombTimer < (this.hasKit ? 6 : 11) ? 1.2 : 0) : 1.6;
+      }
+    }
     // informação compartilhada pela equipe
     const intel = game.blackboard[this.team].latest(now, 6);
     if (!this.target && !memFresh && intel) scores.hunt = Math.max(scores.hunt, 0.45 + d.coordination * 0.3);
@@ -121,6 +135,11 @@ export class Bot extends Actor {
       case 'hold': this.goal = null; this.path = null; break;
       case 'investigate': if (this.heard) this.setGoal(game, this.heard.x, this.heard.z); this.walkQuiet = Math.random() < 0.5; break;
       case 'advance': this.setGoal(game, ...game.teamObjective(this)); this.walkQuiet = false; break;
+      case 'plant': { const st = game.bombTargetSite(this); this.setGoal(game, st.x + (Math.random() - 0.5) * 2, st.z + (Math.random() - 0.5) * 2); this.walkQuiet = false; break; }
+      case 'getbomb': this.setGoal(game, game.bomb.dropped.x, game.bomb.dropped.z); break;
+      case 'guard': { const b = game.bomb.planted, a = Math.random() * TAU, r = 3 + Math.random() * 5; const x = b.x + Math.cos(a) * r, z = b.z + Math.sin(a) * r; if (game.nav.walkableWorld(x, z)) this.setGoal(game, x, z); this.walkQuiet = true; break; }
+      case 'retake': this.setGoal(game, game.bomb.planted.x, game.bomb.planted.z); this.walkQuiet = false; break;
+      case 'defuse': this.goal = null; this.path = null; break;
       case 'engage': {
         // pequenos reposicionamentos durante o combate (peek / strafe)
         if (this.target && Math.random() < 0.25 * this.pers.peek) {
@@ -132,6 +151,7 @@ export class Bot extends Actor {
       }
     }
     if (!lowAmmo && !this.target && w && w.mag < w.def.magSize * 0.6 && !memFresh) if (w.startReload()) game.onReload(this);
+    game.botConsiderGrenade?.(this, memFresh ? this.memory : intel);
   }
 
   setGoal(game, x, z) {
@@ -158,6 +178,7 @@ export class Bot extends Actor {
   // ---------- ATUALIZAÇÃO ----------
   update(game, dt) {
     if (!this.alive) return;
+    if (this.blindT > 0) { this.blindT -= dt; if (this.target) { this.target = null; } this.aimErrYaw += (Math.random() - 0.5) * dt * 3; }
     this.stateTime += dt;
     // atualização com frequência variável (otimização): percepção a cada ~0.1s
     this.percT -= dt; if (this.percT <= 0) { this.perceive(game, 0.1 - this.percT); this.percT = 0.1; }
@@ -246,6 +267,8 @@ export class Bot extends Actor {
     }
     const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
 
+    this.acting = !this.target && ((this.state === 'plant' && game.bomb?.canPlant(this)) || (this.state === 'defuse' && game.bomb?.canDefuse(this)));
+    if (this.acting) { mx = 0; mz = 0; this.wantCrouch = true; }
     this.crouching = this.wantCrouch && !this.weapon.busy;
     this.height += ((this.crouching ? PLAYER.crouchHeight : PLAYER.height) - this.height) * Math.min(1, dt * 10);
     const base = this.crouching ? PLAYER.crouchSpeed : (this.walkQuiet ? PLAYER.quietSpeed : PLAYER.walkSpeed);
@@ -261,7 +284,7 @@ export class Bot extends Actor {
     this.progressT += dt;
     if (this.progressT > 0.8) {
       const moved = Math.hypot(this.x - this.lastPos.x, this.z - this.lastPos.z);
-      if (ml > 0.3 && moved < 0.25) {
+      if (!this.acting && ml > 0.3 && moved < 0.25) {
         this.stuckT++;
         if (this.onGround && this.stuckT === 1) this.vy = PLAYER.jumpVelocity;
         if (this.goal) { const g = this.goal; this.goal = null; this.path = null; this.setGoal(game, g[0] + (Math.random() - 0.5) * 2, g[1] + (Math.random() - 0.5) * 2); }

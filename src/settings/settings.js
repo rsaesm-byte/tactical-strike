@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS = {
   touchSensitivity: 1.0,
   bindings: { ...DEFAULT_BINDINGS },
   lastPrimary: 'rifle',
+  lastBuy: [],
   lastMatch: null,
 };
 

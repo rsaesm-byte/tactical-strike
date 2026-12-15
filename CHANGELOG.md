@@ -1,5 +1,25 @@
 # CHANGELOG
 
+## 0.3.0 — 15/12/2026 — Compra estilo CS, granadas, bomba e headshot
+- **Menu de compra (B):** 6 categorias, preços, atributos, prévia 3D girando, recompra, atalhos numéricos e toque.
+- **Arsenal (17 armas):** pistolas (K-17, P-9, M-18 automática, R-50 Magnum), submetralhadoras (U-45, V-9, K-90),
+  escopetas (S-12 de bomba com recarga cartucho a cartucho, A-8 semiautomática), fuzis (F-2, K-47, AR-7, G-3 com luneta 2x),
+  snipers (S-08 leve, LR-50) e metralhadora M-60 — cada uma com modelo, som, recuo e balanceamento próprios.
+- **Economia competitiva:** $800 inicial, recompensa por eliminação conforme a arma, $3250 por vitória, bônus de derrota
+  crescente ($1400→$3400), bônus de plantar, teto $16.000, 20 s de compra; sobreviventes mantêm armas e colete.
+  Opção "dinheiro infinito". Colete, colete+capacete e kit de desarme (CT).
+- **Granadas:** HE (dano em área com linha de visão), flashbang (cega por ângulo e distância — jogador e bots, com zumbido),
+  fumaça volumétrica (bloqueia a visão dos bots, apaga fogo), incendiária (fogo com dano contínuo, bots evitam) e chamariz
+  (tiros falsos que atraem bots). Física com quique; arremesso forte (esquerdo) ou por baixo (direito). Até 4 por jogador.
+- **Modo bomba:** bombsites A e B pintados no mapa, bomba sorteada para um Terrorista (aparece nas costas), plantar
+  segurando E (3,2 s), bipes que aceleram, 40 s para explodir, desarme em 10 s (5 s com kit), bomba cai quando o portador morre.
+  Bots carregam, plantam, protegem, retomam e desarmam.
+- **Headshot:** capacete voa, explosão de sangue e manchas; voz cômica "HEAD SHOT, uhuuu!" (síntese de fala do navegador)
+  e cartoon do soldado (TR ou CT) levando o tiro.
+- **Minimapa:** inimigos aparecem quando atiram (e granadas chamariz também), bombsites e bomba.
+- Armas no chão: mortos derrubam a arma; pegar com E ou passando por cima com slot vazio; soltar com G.
+- Times renomeados para Terroristas e Contra-Terroristas.
+
 ## 0.2.1 — 15/12/2026 — Botão Atualizar
 - Botão "⟳ Atualizar jogo" no menu principal e na pausa: compara com `version.json` publicado, avisa quando há
   versão nova (botão destacado) e baixa de novo todos os arquivos ignorando o cache antes de recarregar.

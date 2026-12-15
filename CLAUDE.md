@@ -26,7 +26,8 @@ objetos de dados em `src/core/config.js`; cenas (.tscn) → módulos ES que cons
 - `src/player/` input (teclado/mouse/toque, remapeável), player (controlador FPS, câmera, viewmodel)
 - `src/ai/` bot (percepção, utility + FSM, mira, coordenação), navgrid (A*), character_model
 - `src/weapons/` weapon_state (lógica pura), weapon_models (modelos procedurais)
-- `src/combat/` actor (vida/colete/inventário/hitboxes), damage
+- `src/combat/` actor (vida/colete/inventário/granadas/dinheiro), damage, economy (compra e recompensas)
+- `src/core/bomb.js` modo bomba · `src/weapons/grenades.js` granadas · `src/ui/buymenu.js` loja
 - `src/effects/` partículas, decals, traçantes, cápsulas (pools com limites)
 - `src/audio/` áudio sintetizado 3D (WebAudio + HRTF, barramentos, reverb)
 - `src/maps/` definição de dados do mapa, construtor visual, texturas procedurais PBR

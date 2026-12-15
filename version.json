@@ -1,5 +1,5 @@
 {
- "version": "0.2.1",
+ "version": "0.3.0",
  "files": [
   "src/ai/bot.js",
   "src/ai/character_model.js",
@@ -7,6 +7,8 @@
   "src/audio/audio.js",
   "src/combat/actor.js",
   "src/combat/damage.js",
+  "src/combat/economy.js",
+  "src/core/bomb.js",
   "src/core/config.js",
   "src/core/game.js",
   "src/core/merge.js",
@@ -21,8 +23,10 @@
   "src/player/input.js",
   "src/player/player.js",
   "src/settings/settings.js",
+  "src/ui/buymenu.js",
   "src/ui/hud.js",
   "src/ui/menu.js",
+  "src/weapons/grenades.js",
   "src/weapons/weapon_models.js",
   "src/weapons/weapon_state.js",
   "style.css",
