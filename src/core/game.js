@@ -306,6 +306,7 @@ export class Game {
 
   onRoundEnd(e) {
     const mine = e.winner === this.player.team;
+    setTimeout(() => { if (this.rounds?.phase !== 'over') this.voices?.play(mine ? 'roundWin' : 'roundLose'); }, 700);
     if (e.kind === 'explode') this.bomb.explode();
     this.bomb.planting = null; this.bomb.defusing = null;
     const pay = this.economy.roundEnd(this.actors, e.winner, { planted: e.planted });
@@ -317,6 +318,7 @@ export class Game {
 
   onMatchOver(e) {
     const won = e.winner === this.player.team, p = this.player;
+    if (won) setTimeout(() => this.voices?.play('matchWin', { force: true }), 900);
     this.stats.recordMatch({ won, kills: p.kills, deaths: p.deaths, assists: p.assists, difficulty: this.cfg.diffEnemy, rounds: this.rounds.round,
       roundsWon: this.rounds.score[p.team], time: this.time - this.matchStats.start, score: `${this.rounds.score.atk}-${this.rounds.score.def}` });
     this.running = false;
@@ -368,10 +370,10 @@ export class Game {
     const p = this.player;
     if (kind === 'planted') {
       this.economy.objectiveReward(actor, 'plant'); this.hud.message('Bomba plantada', `Bombsite ${site?.name || ''} · ${p.team === 'def' ? 'desarme em 40 s!' : 'proteja a bomba'}`, 2.5);
-      this.audio.ui('roundStart'); if (actor === p) this.hud.money(p.money, 300);
+      this.audio.ui('roundStart'); if (actor === p) { this.hud.money(p.money, 300); this.voices?.play('plant', { force: true }); }
       for (const b of this.bots) if (b.team === 'def') b.decT = 0;
     }
-    if (kind === 'defused') { this.economy.objectiveReward(actor, 'defuse'); if (actor === p) this.hud.money(p.money, 300); }
+    if (kind === 'defused') { this.economy.objectiveReward(actor, 'defuse'); if (actor === p) { this.hud.money(p.money, 300); this.voices?.play('defuse', { force: true }); } }
     if (kind === 'dropped' && p.team === 'atk') this.hud.radio(actor.name, 'Derrubei a bomba!', 'atk');
     if (kind === 'pickup' && p.team === 'atk' && actor !== p) this.hud.radio(actor.name, 'Peguei a bomba.', 'atk');
     if (kind === 'pickup' && actor === p) this.hud.message('', 'Você pegou a bomba', 1.5);
@@ -748,8 +750,13 @@ export class Game {
     this.hud.killfeed({ killer: killer && killer !== victim ? killer : null, victim, weapon: wname, head, mine });
     if (killer === this.player && victim !== this.player) {
       this.stats.recordKill(def.id); this.audio.ui('kill');
-      if (head) { this.hud.headshotToon(victim.team); this.audio.headshotVoice(); }
+      // minhas vozes: faca > headshot > sequência rápida > kill comum (headshot sem voz própria usa a voz padrão)
+      const p = this.player, multi = this.time - (p.lastKillAt ?? -99) < 4; p.lastKillAt = this.time;
+      const ev = def.category === 'melee' ? 'knife' : head ? 'headshot' : multi ? 'multi' : 'kill';
+      const played = this.voices?.play(ev, { force: true }) || (ev !== 'kill' && this.voices?.play('kill', { force: true }));
+      if (head) { this.hud.headshotToon(victim.team); if (!played) this.audio.headshotVoice(); }
     }
+    if (victim === this.player) this.voices?.play('death', { force: true });
     if (victim === this.player) { this.player.streak = 0; this.player.furyT = 0; }
     if (killer === this.player && victim !== this.player && victim.team !== this.player.team) { const p = this.player; p.streak = Math.min(5, (p.streak || 0) + 1);
       if (def.category === 'melee') { p.furyT = 4; this.hud.message('', 'FÚRIA DA FACA! MÁXIMO POR 4 s', 2); this.audio.hitConfirm(true); }

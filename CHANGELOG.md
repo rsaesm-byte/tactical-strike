@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.12.0 — 15/12/2026 — Minhas vozes
+- **Configurações → Minhas vozes:** grave a própria voz pelo microfone (até 8 s, PC ou celular) ou envie um arquivo de
+  áudio para 10 momentos: matar, headshot, faca/execução, 2+ kills em 4 s, morrer, plantar, desarmar, ganhar round,
+  perder round e ganhar a partida. Vários áudios no mesmo momento = o jogo sorteia (sem repetir o último).
+- Ouvir, testar e apagar cada áudio; liga/desliga e volume próprio. Ficam salvos só no aparelho (IndexedDB), continuam
+  depois de fechar o jogo. Se houver voz própria de headshot ela substitui o "HEAD SHOT uhuuu" padrão.
+
 ## 0.11.0 — 15/12/2026 — Loja em roda 3D e tiro automático no celular
 - **Loja do celular em roda 3D:** anel externo com as categorias (ícones), anel interno com os itens (nome curto + preço,
   verde = já tem, apagado = sem dinheiro), centro com a prévia 3D girando, dinheiro e botão PRONTO. Abre com animação

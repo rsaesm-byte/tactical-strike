@@ -1,10 +1,11 @@
 {
- "version": "0.11.0",
+ "version": "0.12.0",
  "files": [
   "src/ai/bot.js",
   "src/ai/character_model.js",
   "src/ai/navgrid.js",
   "src/audio/audio.js",
+  "src/audio/voicepack.js",
   "src/combat/actor.js",
   "src/combat/damage.js",
   "src/combat/economy.js",
@@ -29,6 +30,7 @@
   "src/ui/hud.js",
   "src/ui/menu.js",
   "src/ui/radialbuy.js",
+  "src/ui/voicesui.js",
   "src/weapons/grenades.js",
   "src/weapons/projectiles.js",
   "src/weapons/throwknives.js",

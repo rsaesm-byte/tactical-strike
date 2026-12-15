@@ -62,7 +62,7 @@
 
     <section class="panel" id="panel-settings">
       <h2>Configurações</h2>
-      <div class="tabs"><button data-tab="s-game" class="on">Jogo</button><button data-tab="s-video">Vídeo</button><button data-tab="s-audio">Áudio</button><button data-tab="s-cross">Mira</button><button data-tab="s-keys">Teclas</button></div>
+      <div class="tabs"><button data-tab="s-game" class="on">Jogo</button><button data-tab="s-video">Vídeo</button><button data-tab="s-audio">Áudio</button><button data-tab="s-voices">Minhas vozes</button><button data-tab="s-cross">Mira</button><button data-tab="s-keys">Teclas</button></div>
       <div class="tab show" id="s-game">
         <label>Sensibilidade do mouse<input data-set="sensitivity" type="range" min="0.2" max="4" step="0.05"><output></output></label>
         <label>Sensibilidade do toque<input data-set="touchSensitivity" type="range" min="0.3" max="3" step="0.05"><output></output></label>
@@ -84,6 +84,12 @@
         <label>Armas e efeitos<input data-set="volWeapons" type="range" min="0" max="1" step="0.05"><output></output></label>
         <label>Ambiente<input data-set="volAmbient" type="range" min="0" max="1" step="0.05"><output></output></label>
         <label>Interface<input data-set="volUi" type="range" min="0" max="1" step="0.05"><output></output></label>
+      </div>
+      <div class="tab" id="s-voices">
+        <p class="hint">Grave a sua voz (ou envie um áudio) para tocar quando algo acontecer no jogo. Pode pôr vários áudios no mesmo momento: o jogo sorteia um. Os áudios ficam salvos só neste aparelho.</p>
+        <label class="check"><input data-set="myVoices" type="checkbox"> Usar minhas vozes</label>
+        <label>Volume das minhas vozes<input data-set="volVoices" type="range" min="0" max="1" step="0.05"><output></output></label>
+        <div id="voice-list"></div>
       </div>
       <div class="tab" id="s-cross">
         <div class="cross-edit">

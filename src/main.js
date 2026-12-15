@@ -1,5 +1,7 @@
 // Ponto de entrada: monta os serviços, menus, controles de toque e o fluxo menu -> partida -> pausa -> fim.
 import { SettingsManager, StatisticsManager } from './settings/settings.js';
+import { VoicePack } from './audio/voicepack.js';
+import { mountVoicesUI } from './ui/voicesui.js';
 import { AudioManager } from './audio/audio.js';
 import { Input } from './player/input.js';
 import { Hud } from './ui/hud.js';
@@ -16,6 +18,7 @@ const canvas = $('game');
 const input = new Input(canvas, settings.data.bindings);
 const hud = new Hud();
 const game = new Game({ canvas, settings, stats, audio, input, hud });
+const voices = game.voices = new VoicePack(settings);
 window.__TS = game; // usado pelos testes automatizados
 
 if (input.isTouch) document.body.classList.add('touch');
@@ -100,6 +103,7 @@ input.bindTouchUI($('touch'), {
   // liga/desliga o tiro automático direto na tela de jogo
   autofire: () => { const on = !game.autoFireEnabled(); settings.set('autoFire', on ? 'on' : 'off'); syncAuto(); game.hud.message('', on ? 'Tiro automático LIGADO' : 'Tiro automático DESLIGADO', 1.2); },
 });
+mountVoicesUI(document.getElementById('voice-list'), voices);
 function syncAuto() { const b = document.querySelector('.t-auto'); if (b) b.classList.toggle('off', !game.autoFireEnabled()); }
 syncAuto();
 
