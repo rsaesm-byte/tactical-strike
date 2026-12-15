@@ -5,7 +5,7 @@ Versão **0.1.0 — vertical slice jogável**: um mapa completo (Desert Compound
 rounds de eliminação até 7v7, HUD completo, áudio 3D, efeitos de combate e controles de toque.
 
 ## Como jogar
-- **Online:** publique a pasta no GitHub Pages (Settings → Pages → branch `main`, pasta `/root`) e abra o link.
+- **Online:** https://rsaesm-byte.github.io/tactical-strike/ (GitHub Pages, branch `main`, raiz).
 - **Local:** na pasta do projeto rode `python3 -m http.server 8080` e abra http://localhost:8080.
   (Abrir o `index.html` com duplo clique não funciona: navegadores bloqueiam módulos via `file://`.)
 - Funciona offline depois de carregado; não há servidor nem conta.

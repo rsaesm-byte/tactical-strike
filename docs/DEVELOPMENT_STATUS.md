@@ -54,4 +54,4 @@
 Modelos humanos com rig e animações (Mixamo/Blender), modelos de armas finais, gravações de áudio reais (Freesound CC0), texturas fotográficas (Poly Haven/ambientCG). Ver ASSET_LICENSES.md.
 
 ## Bloqueios técnicos
-Nenhum. Downloads de assets externos não são possíveis neste ambiente de desenvolvimento (rede restrita); precisam ser adicionados manualmente ao repositório.
+Publicado em https://rsaesm-byte.github.io/tactical-strike/ (repositório rsaesm-byte/tactical-strike). Nenhum bloqueio. Downloads de assets externos não são possíveis neste ambiente de desenvolvimento (rede restrita); precisam ser adicionados manualmente ao repositório.
