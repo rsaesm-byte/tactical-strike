@@ -35,18 +35,21 @@ export function buildMap(scene, def, preset) {
   for (const b of def.solids) {
     const w = b.maxX - b.minX, h = b.maxY - b.minY, d = b.maxZ - b.minZ;
     const cx = (b.minX + b.maxX) / 2, cy = (b.minY + b.maxY) / 2, cz = (b.minZ + b.maxZ) / 2;
-    if (b.tag === 'palm') continue; // desenhada como deco
+    if (b.tag === 'palm' || b.hidden) continue; // desenhada como deco
     if (b.tag === 'barrel') { addBarrel(decoGroups, cx, cz); continue; }
     const g = boxUV(w, h, d, TEXTURE_SCALE[b.material] ?? 3);
     g.translate(cx, cy, cz);
-    push(b.material, g);
+    push(b.material + (b.color != null ? '#' + b.color : ''), g);
     if (b.tag === 'building') decorateBuilding(b, decoGroups);
+    if (b.tag === 'house') continue;
     if (b.tag === 'wall' && h > 5) { // coroamento do muro
       const tg = boxUV(w + 0.2, 0.25, d + 0.2, 2); tg.translate(cx, b.maxY + 0.12, cz); decoGroups.trims.push(tg);
     }
   }
-  for (const [mat, geos] of Object.entries(byMat)) {
-    const mesh = new THREE.Mesh(mergeGeometries(geos), pbrMaterial(mat));
+  for (const [key, geos] of Object.entries(byMat)) {
+    const [mat, col] = key.split('#');
+    const material = def.materialFor?.(mat, col != null ? +col : null) || pbrMaterial(mat, col != null ? { color: +col } : {});
+    const mesh = new THREE.Mesh(mergeGeometries(geos), material);
     mesh.castShadow = mesh.receiveShadow = true; group.add(mesh);
   }
   if (decoGroups.trims.length) {
@@ -59,17 +62,21 @@ export function buildMap(scene, def, preset) {
   }
 
   // Chão
-  const groundGeo = new THREE.PlaneGeometry(400, 400, 1, 1);
-  const uv = groundGeo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 400 / TEXTURE_SCALE.sand, uv.getY(i) * 400 / TEXTURE_SCALE.sand);
+  // chão de areia (o Rio corta na linha do mar para a água aparecer)
+  const [gx0, gx1, gz0, gz1] = def.groundRect || [-200, 200, -200, 200], GW = gx1 - gx0, GD = gz1 - gz0;
+  const groundGeo = new THREE.PlaneGeometry(GW, GD, 1, 1);
+  const uv = groundGeo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * GW / TEXTURE_SCALE.sand, uv.getY(i) * GD / TEXTURE_SCALE.sand);
   const ground = new THREE.Mesh(groundGeo, pbrMaterial('sand'));
-  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; group.add(ground);
-  // trilhas de terra mais escura (variação no chão)
+  ground.rotation.x = -Math.PI / 2; ground.position.set((gx0 + gx1) / 2, 0, (gz0 + gz1) / 2); ground.receiveShadow = true; group.add(ground);
+  // trilhas de terra mais escura (variação no chão) — só no Desert Compound
+  if (!def.buildExtras) {
   const pathMat = pbrMaterial('sand', { color: 0xd2c2a6 });
   for (const [x, z, w, d] of [[0, 0, 80, 5], [0, 11, 70, 3.5], [0, -11, 60, 3]]) {
     const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), pathMat);
     p.rotation.x = -Math.PI / 2; p.position.set(x, 0.01, z); p.receiveShadow = true; group.add(p);
   }
 
+  }
   for (const dd of def.deco) {
     if (dd.type === 'palm') addPalm(decoGroups, dd.x, dd.z);
     if (dd.type === 'awning') addAwning(group, dd);
@@ -80,8 +87,8 @@ export function buildMap(scene, def, preset) {
   merged(decoGroups.trunks, new THREE.MeshStandardMaterial({ color: 0x7a5c3e, roughness: 0.95 }));
   merged(decoGroups.leaves, new THREE.MeshStandardMaterial({ color: 0x4f6b2c, roughness: 0.8, side: THREE.DoubleSide }));
   for (const site of def.sites || []) addSiteMarker(group, site);
-  addSkyline(group);
-  addInteriorLights(group, preset);
+  if (def.buildExtras) def.buildExtras(group, def, { mergeGeometries, pbrMaterial });
+  else { addSkyline(group); addInteriorLights(group, preset); }
   scene.add(group);
   return group;
 }

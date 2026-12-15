@@ -8,7 +8,8 @@ const ACTION_LABELS = { forward: 'Frente', back: 'Trás', left: 'Esquerda', righ
   reload: 'Recarregar', inspect: 'Inspecionar', buy: 'Menu de compra', slot4: 'Granadas', use: 'Plantar / desarmar / pegar', drop: 'Soltar arma', slot1: 'Pistola', slot2: 'Arma principal', slot3: 'Faca', slot5: 'Facas de arremesso', last: 'Última arma', score: 'Placar' };
 
 export class Menu {
-  constructor({ settings, stats, audio, onStart, onSettingsChange }) {
+  constructor({ settings, stats, audio, onStart, onSettingsChange, onMapPreview }) {
+    this.onMapPreview = onMapPreview;
     Object.assign(this, { settings, stats, audio, onStart, onSettingsChange });
     this.bindNav(); this.bindPlay(); this.bindSettings(); this.bindStats();
     document.querySelectorAll('button').forEach((b) => { b.addEventListener('mouseenter', () => this.audio.ui('hover')); b.addEventListener('click', () => this.audio.ui('click')); });
@@ -37,11 +38,14 @@ export class Menu {
     $('m-diff-enemy').value = last.diffEnemy || 3; $('m-diff-ally').value = last.diffAlly || 3;
     if (last.team) $('m-team').value = last.team; if (last.allies !== undefined) $('m-allies').value = last.allies; if (last.enemies) $('m-enemies').value = last.enemies;
     if (last.roundsToWin) $('m-rounds').value = last.roundsToWin; if (last.roundTime) $('m-time').value = last.roundTime;
+    if (last.map) $('m-map').value = last.map;
+    const mapName = () => { $('m-map-name').textContent = $('m-map').selectedOptions[0].textContent; };
+    mapName(); $('m-map').addEventListener('change', () => { mapName(); this.onMapPreview?.($('m-map').value); }); // mostra o mapa no fundo do menu
     if (last.mode) $('m-mode').value = last.mode; if (last.economy) $('m-eco').value = last.economy; $('m-mixed').checked = !!last.mixed; $('m-ff').checked = !!last.friendlyFire;
     document.querySelectorAll('#panel-play input[type=range]').forEach((r) => { const o = r.nextElementSibling; const upd = () => { o.textContent = r.value; }; r.addEventListener('input', upd); upd(); });
     $('btn-start').addEventListener('click', () => {
       const cfg = {
-        team: $('m-team').value, mode: $('m-mode').value, economy: $('m-eco').value, allies: +$('m-allies').value, enemies: +$('m-enemies').value,
+        map: $('m-map').value, team: $('m-team').value, mode: $('m-mode').value, economy: $('m-eco').value, allies: +$('m-allies').value, enemies: +$('m-enemies').value,
         diffEnemy: +$('m-diff-enemy').value, diffAlly: +$('m-diff-ally').value, roundsToWin: +$('m-rounds').value, roundTime: +$('m-time').value,
         mixed: $('m-mixed').checked, friendlyFire: $('m-ff').checked,
       };

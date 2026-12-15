@@ -168,6 +168,14 @@ with sync_playwright() as p:
         return { t0: +t0.toFixed(2), t1: +t1.toFixed(2), lvl, fury, after, blur, bloodOp }; }''')
     check('furia_da_faca_e_recarga_rapida', fu['lvl'] == 5 and fu['fury'] > 3.5 and fu['t1'] < fu['t0'] * 0.6 and 1 <= fu['after'] < 5, fu)
     check('tomar_tiro_sangue_e_embacado', 'blur' in fu['blur'] and fu['bloodOp'] > 0.3, fu)
+    rio = pg.evaluate('''() => { const g = window.__TS; const prev = g.mapDef.id;
+        g.startMatch({ map: 'rio', team: 'atk', mode: 'bomb', economy: 'comp', allies: 4, enemies: 5, diffAlly: 3, diffEnemy: 3, roundsToWin: 3, roundTime: 115, mixed: false, friendlyFire: false });
+        for (let n = 0; n < 400; n++) g.debugStep(1); g.render(true); const r = g.renderer.info.render;
+        const paths = ['Bomb A', 'Bomb B'].map((nm) => { const w = g.mapDef.waypoints.find((q) => q.name === nm); return !!g.nav.findPath(-39, -10, w.x, w.z) && !!g.nav.findPath(39, -10, w.x, w.z); });
+        const out = { map: g.mapDef.id, calls: r.calls, tris: r.triangles, paths, sites: g.mapDef.sites.length, alive: g.bots.filter((b) => b.alive).length };
+        g.startMatch({ map: prev, team: 'atk', mode: 'elim', economy: 'infinite', allies: 0, enemies: 1, diffAlly: 3, diffEnemy: 3, roundsToWin: 3, roundTime: 115, mixed: false, friendlyFire: false }); g.bots[0].update = () => {}; g.debugStep(5);
+        out.back = g.mapDef.id; return out; }''')
+    check('mapa_rio_carrega_e_navega', rio['map'] == 'rio' and all(rio['paths']) and rio['back'] != 'rio', rio)
     pg.evaluate('window.__TS.render(true)'); pg.screenshot(path=f'{OUT}/f_specials.png')
     check('teclas_1pistola_2principal_3faca_5arremesso', nw['k1'] == 'pistol' and nw['k2'] == 'k47' and nw['k3'] == 'knife' and nw['k5'] == 'tknife', nw)
     check('faca_escolhivel_karambit', nw['skin'] == 'karambit', nw['skin'])

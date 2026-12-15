@@ -28,6 +28,7 @@ let returnToPause = false;
 const menu = new Menu({
   settings, stats, audio,
   onStart: (cfg) => startMatch(cfg),
+  onMapPreview: (id) => { if (game.mapDef) game.loadMap(id); },
   onSettingsChange: (key) => {
     if (key === 'bindings' || key === 'all') input.bindings = { ...input.bindings, ...settings.data.bindings };
     game.applyGraphics();

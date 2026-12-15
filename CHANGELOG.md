@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## 0.10.0 — 15/12/2026 — Mapa Rio de Janeiro (morro e orla)
+- **Novo mapa: Rio de Janeiro** (escolha em Jogar → Mapa; o fundo do menu já mostra o mapa escolhido).
+  - **Favela no morro:** casas coloridas descascadas e de tijolo baiano aparente, becos estreitos, escadaria, lajes com
+    caixa d'água, ferros de espera, parabólicas, varais, barracos de madeirite com telha de zinco e pneus em cima,
+    toldos de telha ondulada, botijões, fios emaranhados ("gatos") entre postes com transformador, pichações,
+    marcas de tiro nas paredes, sacos de lixo, entulho, latinhas e sujeira no chão.
+  - **Futebol:** quadra (bombsite A) com traves, rede, alambrado e arquibancada, mural "Futebol é vida", bolas pelo morro
+    e na praia, gol improvisado de chinelos no beco, traves de bambu na areia, varais com camisas de futebol, bandeiras do
+    Brasil e de torcidas (listras genéricas) nas janelas, bandeirão sobre a Rua do Morro e bandeirinhas de festa.
+  - **Avenida da orla:** asfalto com faixas e manchas de óleo, carros abandonados (táxi amarelo, viatura, carro capotado,
+    carros queimados), carros roubados e depenados em cima de tijolos (sem rodas, sem portas, capô aberto, vidro no chão,
+    marcas de tiro), ônibus queimado, barricadas de pneus pegando fogo (fogo e fumaça preta de verdade), barreiras de
+    concreto, sacos de areia, caçambas de entulho.
+  - **Orla:** calçadão de ondas pretas e brancas, quiosques (bombsite B no Quiosque do Zé), coqueiros, guarda-sóis,
+    posto de salva-vidas, barco na areia, rede de vôlei, mar com ondas em movimento e espuma na beira.
+  - **Ao fundo:** Pão de Açúcar com o bondinho, Corcovado com o Cristo, morros verdes cobertos de casinhas, prédios da orla.
+- Bots com rotas próprias do Rio (morro, beco alto, avenida, praia, orla): testado em partidas completas, plantam e desarmam.
+- Mapa otimizado: malhas estáticas fundidas por material (cerca de 160 draw calls para o mapa inteiro).
+
 ## 0.9.0 — 15/12/2026 — Recuo de verdade, recarga animada, fúria e dano na tela
 - **Recuo:** todas as armas chutam 1,7x mais, com variação aleatória por tiro, mais do recuo vai para a mira e a tela
   treme; o K-47 ficou bem mais forte (padrão 2x vertical e 2,6x lateral). Escopetas e snipers dão tranco maior.

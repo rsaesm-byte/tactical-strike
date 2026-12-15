@@ -13,6 +13,8 @@ import { buildWeaponModel } from '../weapons/weapon_models.js';
 import { flattenMerge } from './merge.js';
 import { BuyMenu } from '../ui/buymenu.js';
 import { defineDesertCompound } from '../maps/desert_compound.js';
+import { defineRio } from '../maps/rio.js';
+export const MAPS = { desert_compound: { name: 'Desert Compound', define: defineDesertCompound }, rio: { name: 'Rio de Janeiro', define: defineRio } };
 import { buildMap } from '../maps/map_builder.js';
 import { getMaterialTextures } from '../maps/textures.js';
 import { NavGrid } from '../ai/navgrid.js';
@@ -66,23 +68,40 @@ export class Game {
     // textura a textura, com progresso (geração procedural)
     const kinds = ['sand', 'plaster', 'sandstone', 'stone', 'wood', 'metal', 'concrete'];
     for (let i = 0; i < kinds.length; i++) { progress?.((i + 1) / (kinds.length + 2), `Gerando materiais: ${kinds[i]}`); await frame(); getMaterialTextures(kinds[i]); }
-    progress?.(0.85, 'Construindo Desert Compound'); await frame();
-    this.mapDef = defineDesertCompound();
+    const startMap = MAPS[this.settings.data.lastMatch?.map] ? this.settings.data.lastMatch.map : 'desert_compound';
+    progress?.(0.85, 'Construindo ' + MAPS[startMap].name); await frame();
+    this.effects = new EffectsManager(this.scene, p, BLOOD_LEVELS[this.settings.data.blood]);
+    this.effects.onShellLand = (pos) => this.audio.enabled && this.audio.shellTink(pos);
+    this.loadMap(startMap);
+    addEventListener('resize', () => this.resize()); this.resize();
+    progress?.(1, 'Pronto'); await frame();
+    // cena do menu: câmera cinematográfica orbitando
+    this.menuMode = true; this.loop = this.loop.bind(this); this.last = performance.now(); requestAnimationFrame(this.loop);
+  }
+
+  // troca de mapa: desmonta o anterior (geometria, céu, luzes, poeira) e monta o novo
+  loadMap(id) {
+    if (!MAPS[id]) id = 'desert_compound';
+    if (this.mapDef?.id === id) return;
+    const p = this.settings.preset;
+    if (this.mapGroup) {
+      this.scene.remove(this.mapGroup); this.mapGroup.traverse((o) => { o.geometry?.dispose?.(); });
+      for (const o of [this.sky, this.hemi, this.sun, this.sun?.target, this.dust]) if (o) this.scene.remove(o);
+      this.effects?.clearTransient?.(); this.effects?.clearDecals?.(); for (const gb of this.effects?.gibs || []) gb.m.removeFromParent(); if (this.effects) this.effects.gibs = [];
+    }
+    this.mapDef = MAPS[id].define();
     this.world = new World();
     this.world.bounds = { minX: this.mapDef.bounds.minX, maxX: this.mapDef.bounds.maxX, minZ: this.mapDef.bounds.minZ, maxZ: this.mapDef.bounds.maxZ };
     for (const b of this.mapDef.solids) this.world.add(b);
     this.nav = new NavGrid(this.world);
     this.mapGroup = buildMap(this.scene, this.mapDef, p);
     this.setupEnvironment();
-    this.effects = new EffectsManager(this.scene, p, BLOOD_LEVELS[this.settings.data.blood]);
-    this.effects.onShellLand = (pos) => this.audio.enabled && this.audio.shellTink(pos);
     this.hud.buildMinimap(this.mapDef);
     this.applyGraphics();
-    addEventListener('resize', () => this.resize()); this.resize();
-    progress?.(1, 'Pronto'); await frame();
-    // cena do menu: câmera cinematográfica orbitando
-    this.menuMode = true; this.loop = this.loop.bind(this); this.last = performance.now(); requestAnimationFrame(this.loop);
   }
+
+  get routes() { return this.mapDef.routes || ROUTES; }
+  get holds() { return this.mapDef.holds || HOLDS; }
 
   setupEnvironment() {
     const m = this.mapDef;
@@ -91,11 +110,11 @@ export class Game {
     const sunDir = new THREE.Vector3(...m.sun.dir).normalize(); this.sunDir = sunDir;
     const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { uSun: { value: sunDir } },
+      uniforms: { uSun: { value: sunDir }, uHor: { value: new THREE.Vector3(...(m.sky?.horizon || [0.86, 0.76, 0.6])) }, uZen: { value: new THREE.Vector3(...(m.sky?.zenith || [0.32, 0.52, 0.78])) } },
       vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: `varying vec3 vDir; uniform vec3 uSun;
+      fragmentShader: `varying vec3 vDir; uniform vec3 uSun; uniform vec3 uHor; uniform vec3 uZen;
         void main(){ float h = max(vDir.y, 0.0);
-          vec3 horizon = vec3(0.86,0.76,0.6), zen = vec3(0.32,0.52,0.78);
+          vec3 horizon = uHor, zen = uZen;
           vec3 c = mix(horizon, zen, pow(h, 0.55));
           float s = max(dot(normalize(vDir), uSun), 0.0);
           c += vec3(1.0,0.85,0.6) * (pow(s, 600.0) * 4.0 + pow(s, 12.0) * 0.25);
@@ -105,7 +124,7 @@ export class Game {
     sky.renderOrder = -10; this.sky = sky; this.scene.add(sky);
     // mapa de ambiente (reflexos/iluminação indireta) gerado do próprio céu + chão de areia
     const envScene = new THREE.Scene(); envScene.add(sky.clone());
-    const envGround = new THREE.Mesh(new THREE.CircleGeometry(300, 24), new THREE.MeshBasicMaterial({ color: 0xb59a74 })); envGround.rotation.x = -Math.PI / 2; envGround.position.y = -2; envScene.add(envGround);
+    const envGround = new THREE.Mesh(new THREE.CircleGeometry(300, 24), new THREE.MeshBasicMaterial({ color: m.envGround ?? 0xb59a74 })); envGround.rotation.x = -Math.PI / 2; envGround.position.y = -2; envScene.add(envGround);
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const env = pmrem.fromScene(envScene, 0.04).texture; pmrem.dispose();
     this.scene.environment = env; this.scene.environmentIntensity = 0.55;
@@ -146,6 +165,7 @@ export class Game {
 
   // ---------- Partida ----------
   startMatch(cfg) {
+    this.loadMap(cfg.map || this.mapDef.id);
     this.cfg = { ...MODE_DEFAULTS, mode: 'bomb', economy: 'comp', ...cfg };
     this.economy = new EconomyManager({ infinite: this.cfg.economy === 'infinite' });
     this.grenades?.reset(); this.grenades = new GrenadeSystem(this);
@@ -202,8 +222,8 @@ export class Game {
     for (const pk of this.pickups) pk.mesh.removeFromParent(); this.pickups = [];
     this.blackboard.atk.clear(); this.blackboard.def.clear(); this.minimapPings = []; this.lastShotAt.clear();
     this.nav.cost.fill(1);
-    const plans = Object.keys(ROUTES), mainPlan = plans[(Math.random() * plans.length) | 0];
-    this.targetSite = ROUTES[mainPlan].at(-1) === 'Bomb A' ? 'A' : 'B';
+    const R = this.routes, plans = Object.keys(R), mainPlan = plans[(Math.random() * plans.length) | 0];
+    this.targetSite = R[mainPlan].at(-1) === 'Bomb A' ? 'A' : 'B';
     const holdKeys = ['A', 'B', 'A', 'B', 'mid']; let holdI = 0;
     for (const a of this.actors) {
       const [x, z] = shuffled[a.team][idx[a.team]++ % shuffled[a.team].length];
@@ -214,7 +234,7 @@ export class Game {
       if (a.isBot) {
         this.botBuy(a);
         a.routeName = Math.random() < 0.35 + a.diff.coordination * 0.5 ? mainPlan : plans[(Math.random() * plans.length) | 0];
-        a.routeIdx = 0; const hk = holdKeys[holdI++ % holdKeys.length]; const list = HOLDS[hk]; a.holdWp = list[(Math.random() * list.length) | 0];
+        a.routeIdx = 0; const hk = holdKeys[holdI++ % holdKeys.length]; const list = this.holds[hk]; a.holdWp = list[(Math.random() * list.length) | 0];
         a.holdUntil = 25 + Math.random() * 30 * (1 - a.aggression);
         a.onRoundStart(this);
         a.model.reset(); a.model.root.visible = true; a.model.setWeapon(a.weapon.def.id, a.weapon.def.skin);
@@ -309,7 +329,7 @@ export class Game {
     const elapsed = this.cfg.roundTime - this.rounds.timer;
     const jit = () => (Math.random() - 0.5) * 3;
     if (bot.team === 'atk') {
-      const route = ROUTES[bot.routeName] || ROUTES.meioA;
+      const route = this.routes[bot.routeName] || Object.values(this.routes)[0];
       let w = wp(route[bot.routeIdx]);
       if (Math.hypot(w.x - bot.x, w.z - bot.z) < 4 && bot.routeIdx < route.length - 1) { bot.routeIdx++; w = wp(route[bot.routeIdx]); }
       if (bot.routeIdx === route.length - 1 && Math.hypot(w.x - bot.x, w.z - bot.z) < 4) {
@@ -320,7 +340,7 @@ export class Game {
     }
     if (this.cfg.mode === 'bomb' || elapsed < bot.holdUntil) { const w = wp(bot.holdWp); return [w.x + jit(), w.z + jit()]; }
     // defensores partem para caçar após segurar posição
-    const route = [...(ROUTES[bot.routeName] || ROUTES.meio)].reverse();
+    const route = [...(this.routes[bot.routeName] || Object.values(this.routes)[0])].reverse();
     bot.defIdx ??= 0;
     let w = wp(route[Math.min(bot.defIdx, route.length - 1)]);
     if (Math.hypot(w.x - bot.x, w.z - bot.z) < 4) { bot.defIdx++; if (bot.defIdx >= route.length) return [-36 - Math.random() * 6, (Math.random() - 0.5) * 16]; w = wp(route[bot.defIdx]); }
@@ -329,7 +349,7 @@ export class Game {
 
   // bombsite alvo do portador: o do plano da equipe (ou o mais próximo)
   bombTargetSite(bot) {
-    const route = ROUTES[bot.routeName]; const name = route ? route.at(-1).slice(-1) : this.targetSite;
+    const route = this.routes[bot.routeName]; const name = route ? route.at(-1).slice(-1) : this.targetSite;
     return this.mapDef.sites.find((s) => s.name === name) || this.mapDef.sites[0];
   }
   isNearestToBomb(bot) {
@@ -521,7 +541,7 @@ export class Game {
   }
 
   groundMaterialAt(a) {
-    if (a.y < 0.05) return 'sand';
+    if (a.y < 0.05) return this.mapDef.groundAt?.(a.x, a.z) || 'sand';
     const near = this.world.query(a.x - 0.1, a.z - 0.1, a.x + 0.1, a.z + 0.1);
     for (const b of near) if (Math.abs(b.maxY - a.y) < 0.1 && a.x >= b.minX && a.x <= b.maxX && a.z >= b.minZ && a.z <= b.maxZ) return b.material;
     return 'sand';
@@ -750,9 +770,10 @@ export class Game {
 
   updateMenuCamera(dt) {
     this.time += dt;
-    const t = this.time * 0.05;
-    this.camera.position.set(Math.cos(t) * 18, 3.2 + Math.sin(t * 1.3) * 0.6, Math.sin(t) * 12);
-    this.camera.lookAt(0, 1.8, 0);
+    const t = this.time * 0.05, mc = this.mapDef.menuCam || { cx: 0, cz: 0, rx: 18, rz: 12, y: 3.2 };
+    this.camera.position.set(mc.cx + Math.cos(t) * mc.rx, mc.y + Math.sin(t * 1.3) * 0.6, mc.cz + Math.sin(t) * mc.rz);
+    this.camera.lookAt(mc.cx, 1.8, mc.cz + (mc.rz < 6 ? -6 : 0));
+    this.mapGroup.userData.update?.(dt, this.time);
     this.updateDust();
   }
 
@@ -885,6 +906,9 @@ export class Game {
       a.burnT -= dt; a.burnAcc = (a.burnAcc || 0) + 6 * dt; this.effects.burning(a.x, a.y, a.z);
       if (a.burnAcc >= 2) { const d = a.burnAcc; a.burnAcc = 0; this.applyAreaDamage(a.burnBy, a, d, 'inc', null, true); }
     }
+    // fogo permanente do mapa (pneus queimando): chamas e fumaça preta subindo
+    this.mapGroup.userData.update?.(dt, this.time);
+    for (const f of this.mapDef.fires || []) { if (Math.random() < 0.5) this.effects.burning(f.x, f.y - 0.3, f.z); if (Math.random() < 0.25) this.effects.smoke.spawn(f.x + (Math.random() - 0.5) * 0.4, f.y + 0.6, f.z + (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.3, 1.2 + Math.random() * 0.6, (Math.random() - 0.5) * 0.3, { life: 3.5, size: 0.35, sizeEnd: 2.4, gravity: -0.2, drag: 0.6, color: [0.08, 0.08, 0.08], alpha: 0.55, ground: false, spin: 0.6 }); }
     this.grenades.update(dt); this.tknives.update(dt); this.projectiles.update(dt); this.bomb.update(dt);
     if (this.rounds.phase === 'live') this.buyTimeLeft -= dt; else if (this.rounds.phase === 'freeze') this.buyTimeLeft = Math.max(this.buyTimeLeft, 0);
     if (this.playerBlind > 0) this.playerBlind = Math.max(0, this.playerBlind - dt);
