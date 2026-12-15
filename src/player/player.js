@@ -65,6 +65,7 @@ export class Player extends Actor {
     const w = this.weapon.def;
     let speed = (this.crouching ? PLAYER.crouchSpeed : quiet ? PLAYER.quietSpeed : PLAYER.walkSpeed) * w.moveSpeed;
     if (this.scoped && w.scope) speed *= w.scope.moveMult;
+    speed *= 1 - 0.25 * (this.adsT || 0); // mirando: anda mais devagar
     speed *= 1 + 0.05 * (this.streak || 0); // sequência de kills: +5% de velocidade por kill (máx. 5)
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
     const tvx = (fx * a.y + rx * a.x) * speed, tvz = (fz * a.y + rz * a.x) * speed;
@@ -105,7 +106,7 @@ export class Player extends Actor {
 
   // ---------- Câmera e olhar ----------
   updateLook(dt, input, settings) {
-    const base = 0.0022 * settings.sensitivity * (this.scoped ? this.scopeFov() / settings.fov : 1);
+    const base = 0.0022 * settings.sensitivity * (this.scoped ? this.scopeFov() / settings.fov : 1 - 0.25 * (this.adsT || 0));
     this.yaw -= input.mouse.dx * base;
     this.pitch -= input.mouse.dy * base * (settings.invertY ? -1 : 1);
     const tb = 0.0045 * settings.touchSensitivity * (this.scoped ? 0.3 : 1);
@@ -140,7 +141,9 @@ export class Player extends Actor {
     cam.rotation.z = bx * 0.15;
     // FOV com mira telescópica
     this.scopeT += ((this.scoped ? 1 : 0) - this.scopeT) * Math.min(1, dt * 14);
-    const targetFov = this.scoped && this.weapon.def.scope ? this.scopeFov() : settings.fov;
+    this.adsT = (this.adsT || 0) + ((this.ads ? 1 : 0) - (this.adsT || 0)) * Math.min(1, dt * 13);
+    const adsZoom = this.weapon.def.category === 'pistol' ? 0.12 : this.weapon.def.id === 'bow' ? 0.15 : 0.2;
+    const targetFov = this.scoped && this.weapon.def.scope ? this.scopeFov() : settings.fov * (1 - adsZoom * this.adsT);
     if (Math.abs(cam.fov - targetFov) > 0.05) { cam.fov += (targetFov - cam.fov) * Math.min(1, dt * 16); cam.updateProjectionMatrix(); }
   }
 
@@ -199,6 +202,14 @@ export class Player extends Actor {
         rz += s * 0.6; px -= s * 0.06; py += s * 0.05; m.group.rotation.z = k * Math.PI * 2 * (def.skin === 'karambit' ? 2 : 1);
         if (m.handles) m.handles.children.forEach((h) => { h.rotation.z = (h.userData.side || 1) * Math.sin(k * Math.PI * 4) * Math.PI * 0.9; });
       } else { ry += s * 0.9 * Math.sin(k * Math.PI * 2 + 0.5); rz += s * 0.7; px -= s * 0.05; py += s * 0.03; }
+    }
+    // mirando pela mira (ADS): a arma vem para o centro e a linha de mira fica alinhada com o olho
+    const ak = this.adsT || 0;
+    if (ak > 0.001 && m.sight) {
+      const eye = cat === 'pistol' ? 0.34 : def.id === 'bow' ? 0.36 : (def.id === 'k47' || cat === 'shotgun' || def.id === 'gl') ? 0.3 : 0.21, e = ak * ak * (3 - 2 * ak);
+      const ax = -m.sight.x + this.swayX * 0.25, ay = -m.sight.y + this.swayY * 0.25 - Math.abs(Math.cos(bt)) * 0.004 * bob, az = -eye - m.sight.z + this.punch * 0.05;
+      px += (ax - px) * e; py += (ay - py) * e; pz += (az - pz) * e;
+      rx *= 1 - e * 0.5; ry *= 1 - e; rz *= 1 - e * 0.85;
     }
     // mira telescópica: esconde a arma
     r.visible = this.scopeT < 0.7;

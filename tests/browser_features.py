@@ -136,6 +136,13 @@ with sync_playwright() as p:
         e.alive = true; e.health = 100; e.model.reset(); e.yaw = -Math.PI / 2; e.x = -20; p.x = -18.8; g.debugStep(2); const front = !!g.backstabTarget(p);
         return { tgt, started, killed: !e.alive || artery, artery, done: !g.takedown, front }; }''')
     check('execucao_pelas_costas', ex['tgt'] and ex['started'] and ex['artery'] and ex['done'] and not ex['front'], ex)
+    ad = pg.evaluate('''() => { const g = window.__TS, p = g.player, i = g.input; for (let n = 0; n < 3000 && g.rounds.phase !== 'live'; n++) g.debugStep(1);
+        g.playerBuy('rifle'); g.debugStep(5); i.pressed.add('Digit2'); g.debugStep(60); const w = p.weapon; w.shotsFired = 0;
+        const fov0 = g.camera.fov; const s0 = w.currentSpread({ moving: 0, airborne: false, crouching: false, scoped: false });
+        i.mouse.right = true; g.debugStep(40); const out = { ads: +p.adsT.toFixed(2), fovDrop: +(fov0 - g.camera.fov).toFixed(1), sight: !!p.models[p.modelKey(w.def)].sight,
+          cross: getComputedStyle(document.getElementById('crosshair')).display };
+        i.mouse.right = false; g.debugStep(40); out.back = +p.adsT.toFixed(2); return out; }''')
+    check('mirar_pela_mira_ADS', ad['ads'] > 0.95 and ad['fovDrop'] > 5 and ad['sight'] and ad['cross'] == 'none' and ad['back'] < 0.05, ad)
     pg.evaluate('window.__TS.render(true)'); pg.screenshot(path=f'{OUT}/f_specials.png')
     check('teclas_1pistola_2principal_3faca_5arremesso', nw['k1'] == 'pistol' and nw['k2'] == 'k47' and nw['k3'] == 'knife' and nw['k5'] == 'tknife', nw)
     check('faca_escolhivel_karambit', nw['skin'] == 'karambit', nw['skin'])

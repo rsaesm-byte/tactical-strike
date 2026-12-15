@@ -37,6 +37,8 @@ export function mats() {
   M.olive = std({ color: 0x545c3b, metalness: 0.05, roughness: 0.68, roughnessMap: wear, normalMap: stip, normalScale: new THREE.Vector2(0.4, 0.4) });
   M.glass = std({ color: 0x1a2c36, metalness: 0.2, roughness: 0.02, emissive: 0x050a0d, envMapIntensity: 2.5 });
   M.redDot = new THREE.MeshBasicMaterial({ color: 0xff3020 });
+  M.lens = new THREE.MeshPhysicalMaterial({ color: 0x9fd4c8, metalness: 0, roughness: 0.05, transparent: true, opacity: 0.18, depthWrite: false, envMapIntensity: 1.5, side: THREE.DoubleSide });
+  M.reticle = new THREE.MeshBasicMaterial({ color: 0xff2a14 });
   M.glove = std({ color: 0x2f2d28, roughness: 0.85, normalMap: leatherNormal(), normalScale: new THREE.Vector2(0.7, 0.7) });
   M.gloveKnuckle = std({ color: 0x1c1b18, roughness: 0.6 });
   M.sleeve = std({ color: 0xc8c8c8, map: sleeveCamo('atk'), normalMap: twillNormal(), normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.95 });
@@ -96,12 +98,12 @@ function buildRifle(g) {
   add(sight, profile([[-0.04, 0.0], [0.04, 0.0], [0.045, 0.012], [-0.045, 0.012]], 0.038, M.parkerized, 0.003));
   add(sight, box(0.004, 0.044, 0.07, M.parkerized), 0.017, 0.032, 0); add(sight, box(0.004, 0.044, 0.07, M.parkerized), -0.017, 0.032, 0);
   add(sight, box(0.038, 0.005, 0.07, M.parkerized), 0, 0.054, 0);
-  add(sight, box(0.03, 0.036, 0.002, M.glass), 0, 0.032, -0.03);
-  add(sight, new THREE.Mesh(new THREE.CircleGeometry(0.0014, 10), M.redDot), 0, 0.032, -0.0312).rotation.y = Math.PI;
+  add(sight, box(0.03, 0.036, 0.002, M.lens), 0, 0.032, -0.03);
+  holoReticle(sight, 0, 0.032, -0.0315);
   add(g, profile([[-0.015, 0], [0.015, 0], [0.012, -0.07], [-0.012, -0.07]], 0.024, M.polymer, 0.004), 0, -0.008, -0.36);       // empunhadura frontal
   add(g, cylZ(0.011, 0.011, 0.07, M.parkerized), 0.03, 0.04, -0.43);                                                               // lanterna
   add(g, new THREE.Mesh(new THREE.CircleGeometry(0.009, 14), new THREE.MeshBasicMaterial({ color: 0xd8e6ff })), 0.03, 0.04, -0.4655).rotation.y = Math.PI;
-  marker(g, 'gripR', 0, -0.03, 0.01); marker(g, 'gripL', 0, -0.015, -0.3);
+  marker(g, 'gripR', 0, -0.03, 0.01); marker(g, 'gripL', 0, -0.015, -0.3); marker(g, 'sight', 0, 0.11, -0.03);
   return { muzzle: [0, 0.028, -0.775], eject: [0.025, 0.045, 0.0], mag: magG };
 }
 
@@ -386,11 +388,51 @@ export function buildWeaponModel(id, opts = {}) {
   const eject = new THREE.Object3D(); eject.position.set(...spec.eject);
   g.add(muzzle, eject);
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  return { group: g, muzzle, eject, mag: spec.mag, slide: spec.slide || null, pump: spec.pump || null, handles: spec.handles || null, draw: spec.draw || null, gripR: g.getObjectByName('gripR'), gripL: g.getObjectByName('gripL') };
+  return { group: g, muzzle, eject, mag: spec.mag, slide: spec.slide || null, pump: spec.pump || null, handles: spec.handles || null, draw: spec.draw || null, sight: g.getObjectByName('sight')?.position.clone() || (id === 'bow' ? new THREE.Vector3(0.012, 0.03, -0.3) : id === 'xbow' ? new THREE.Vector3(0, 0.13, -0.3) : null), gripR: g.getObjectByName('gripR'), gripL: g.getObjectByName('gripL') };
 }
 
 // ---------- Detalhes 3D comuns: janela de ejeção com ferrolho, pinos e parafusos, alavancas,
 // boca do cano (quebra-chamas com fendas e furo escuro), trilho picatinny e retém do carregador ----------
+// retículo de mira holográfica: ponto central + anel (sempre desenhado por cima, como a projeção real)
+function holoReticle(parent, x, y, z) {
+  const r = new THREE.Group(); r.position.set(x, y, z); parent.add(r); // virado para o olho (+Z)
+  r.add(new THREE.Mesh(new THREE.CircleGeometry(0.0009, 12), M.reticle));
+  r.add(new THREE.Mesh(new THREE.RingGeometry(0.0062, 0.0072, 32), M.reticle));
+  for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(new THREE.PlaneGeometry(0.0008, 0.002), M.reticle); const a = i * Math.PI / 2; t.position.set(Math.cos(a) * 0.0082, Math.sin(a) * 0.0082, 0); t.rotation.z = a + Math.PI / 2; r.add(t); }
+  r.renderOrder = 10; r.traverse((o) => { o.renderOrder = 10; });
+  return r;
+}
+// mira red dot compacta sobre o trilho: base com trava, corpo tubular aberto, lente e ponto vermelho
+function addRedDot(g, railTop, z) {
+  const o = new THREE.Group(); o.position.set(0, railTop, z); g.add(o);
+  add(o, box(0.024, 0.008, 0.04, M.parkerized), 0, 0.004, 0);                                    // base
+  add(o, box(0.006, 0.01, 0.012, M.steelDark), 0.014, 0.004, 0.006);                              // alavanca da trava
+  const cy = 0.03;
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.0175, 0.0175, 0.05, 24, 1, true), M.parkerized); tube.material = M.parkerized; tube.geometry.rotateX(Math.PI / 2); tube.position.set(0, cy, 0); o.add(tube);
+  const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.0168, 0.0168, 0.05, 24, 1, true), M.bore || (M.bore = new THREE.MeshBasicMaterial({ color: 0x050505 }))); inner.material = new THREE.MeshBasicMaterial({ color: 0x0b0b0b, side: THREE.BackSide }); inner.geometry.rotateX(Math.PI / 2); inner.position.set(0, cy, 0); o.add(inner);
+  for (const zz of [-0.025, 0.025]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0178, 0.002, 6, 24), M.gunmetal); ring.position.set(0, cy, zz); o.add(ring); }
+  add(o, box(0.01, 0.022, 0.03, M.parkerized), 0, 0.012, 0);                                      // pescoço
+  const knobs = cylZ(0.006, 0.006, 0.008, M.gunmetal, 12); knobs.rotation.y = Math.PI / 2; add(o, knobs, 0.021, cy, 0.0);   // ajuste de brilho
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.0168, 24), M.lens); lens.position.set(0, cy, -0.024); lens.rotation.y = Math.PI; o.add(lens);
+  holoReticle(o, 0, cy, -0.02);
+  marker(g, 'sight', 0, railTop + cy, z);
+}
+// massa de mira (alça e maça de ferro): poste dianteiro e entalhe traseiro
+function addIronSights(g, y, zFront, zRear) {
+  add(g, box(0.003, 0.016, 0.004, M.steelDark), 0, y + 0.008, zFront);
+  add(g, box(0.02, 0.006, 0.006, M.steelDark), 0, y - 0.001, zFront);
+  for (const sx of [-1, 1]) add(g, box(0.004, 0.012, 0.006, M.steelDark), sx * 0.0045, y + 0.006, zRear);
+  add(g, box(0.014, 0.004, 0.008, M.steelDark), 0, y - 0.002, zRear);
+  marker(g, 'sight', 0, y + 0.0155, zRear);
+}
+
+// altura do topo da arma numa faixa de Z (para assentar trilho e mira acima de tampas e alças)
+function topAt(g, z0, z1) {
+  let top = -Infinity; const bb = new THREE.Box3(); g.updateMatrixWorld(true);
+  g.traverse((o) => { if (!o.isMesh || !o.geometry) return; bb.setFromObject(o); if (bb.max.z < z0 || bb.min.z > z1 || Math.abs((bb.min.x + bb.max.x) / 2) > 0.03) return; top = Math.max(top, bb.max.y); });
+  return top;
+}
+
 function addDetails(g, spec, id) {
   const cat = WEAPONS[id]?.category || 'pistol', long = cat !== 'pistol';
   const [mx, my, mz] = spec.muzzle, [ex, ey, ez] = spec.eject;
@@ -419,11 +461,16 @@ function addDetails(g, spec, id) {
   const sel = box(0.003, 0.006, 0.018, M.gunmetal); sel.position.set(-(long ? 0.023 : 0.017), gy + 0.035, gz + 0.012); sel.rotation.x = 0.5; g.add(sel);
   const rel = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.004, 10), M.steelDark); rel.rotation.z = Math.PI / 2; rel.position.set(long ? 0.023 : 0.016, gy + 0.025, gz - (long ? 0.07 : 0.03)); g.add(rel);
   // trilho picatinny no topo do receptor (armas longas sem luneta própria)
+  const hasSight = !!g.getObjectByName('sight');
   if (long && !WEAPONS[id]?.scope && !['gl', 'shot_s12', 'shot_a8', 'k47'].includes(id)) {
-    const top = ey + 0.024, rail = new THREE.Group(); rail.position.set(0, top, ez - 0.02); g.add(rail);
+    const top = Math.max(ey + 0.024, topAt(g, ez - 0.12, ez + 0.06) + 0.001), rail = new THREE.Group(); rail.position.set(0, top, ez - 0.02); g.add(rail);
     add(rail, box(0.021, 0.004, 0.17, M.parkerized));
     for (let i = 0; i < 14; i++) { add(rail, box(0.023, 0.0045, 0.0055, M.parkerized), 0, 0.004, -0.08 + i * 0.0123); add(rail, box(0.0215, 0.0015, 0.0025, hole), 0, 0.0055, -0.074 + i * 0.0123); }
-  }
+    if (!hasSight) addRedDot(g, top + 0.0068, ez - 0.035);
+  } else if (!hasSight && long && id === 'k47') addIronSights(g, 0.08, -0.66, -0.16);
+  else if (!hasSight && long && cat === 'shotgun') addIronSights(g, 0.052, mz + 0.01, -0.05);
+  else if (!hasSight && id === 'gl') marker(g, 'sight', 0, 0.128, -0.3);
+  else if (!hasSight && !long) { const bb = new THREE.Box3().setFromObject(g); marker(g, 'sight', 0, bb.max.y - 0.001, -0.02); }
 }
 
 // ---------- Especiais: arco, besta de repetição, lança-granadas ----------

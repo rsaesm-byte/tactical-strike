@@ -561,7 +561,9 @@ export class Game {
     const hs = Math.hypot(actor.vx, actor.vz);
     // dispersão calculada com o estado ANTES do disparo atual
     // sequência de kills: cada kill (até 5) deixa a mira mais precisa
-    const sharp = 1 - 0.09 * (actor.streak || 0);
+    // mirando pela mira: dispersão cai 65% (rifles) a 55% (pistolas)
+    const adsK = actor === this.player ? (actor.adsT || 0) * (def.category === 'pistol' ? 0.55 : 0.65) : 0;
+    const sharp = (1 - 0.09 * (actor.streak || 0)) * (1 - adsK);
     const spread = w.isMelee ? 0 : sharp * Math.max(0, w.currentSpread({ moving: Math.min(1, hs / 5.4), airborne: !actor.onGround, crouching: actor.crouching, scoped: actor.scoped }) - def.spreadPerShot);
     const pellets = def.projectile ? 0 : (def.pellets || 1);
     if (def.projectile) {
@@ -627,7 +629,7 @@ export class Game {
       else if (!w.isMelee) {
         { const mw = this.muzzleWorld(actor); this.effects.muzzleLight(mw.x, mw.y, mw.z, def.category === 'shotgun' || def.category === 'sniper' ? 1.6 : def.category === 'pistol' ? 0.8 : 1.1); }
         this.player.heat = Math.min(1.5, (this.player.heat || 0) + (def.category === 'smg' || def.category === 'rifle' || def.category === 'heavy' ? 0.06 : 0.12));
-        { const rk = w.recoilKick(), f = 1 - 0.07 * (actor.streak || 0); this.player.applyRecoil({ ...rk, pitch: rk.pitch * f, yaw: rk.yaw * f }); } this.player.flashT = 0.045; this.player.shake += def.category === 'sniper' || def.category === 'shotgun' ? 0.6 : def.id === 'magnum' ? 0.4 : 0.12;
+        { const rk = w.recoilKick(), f = (1 - 0.07 * (actor.streak || 0)) * (1 - 0.3 * (actor.adsT || 0)); this.player.applyRecoil({ ...rk, pitch: rk.pitch * f, yaw: rk.yaw * f }); } this.player.flashT = 0.045; this.player.shake += def.category === 'sniper' || def.category === 'shotgun' ? 0.6 : def.id === 'magnum' ? 0.4 : 0.12;
         this.stats.recordShot(def.id);
         const m = this.player.models[this.player.modelKey(def)];
         if (m && def.id !== 'knife' && !def.perShellReload && !def.projectile) { m.eject.updateWorldMatrix(true, false); const v = new THREE.Vector3().setFromMatrixPosition(m.eject.matrixWorld); this.camera.localToWorld(v);
@@ -785,6 +787,10 @@ export class Game {
         // sniper: 1º clique zoom, 2º zoom maior, 3º sai; outras lunetas: liga/desliga
         if (!p.scoped) { p.scoped = true; p.zoomLevel = 1; } else if (p.weapon.def.scope.fov2 && p.zoomLevel === 1) p.zoomLevel = 2; else { p.scoped = false; p.zoomLevel = 1; }
       }
+      // mirar pela mira da arma (ADS): segurar o botão direito (no celular o botão de mira liga/desliga)
+      { const c = p.weapon.def.category, canAds = !p.weapon.def.scope && !['melee', 'grenade', 'throwknife'].includes(c) && !p.weapon.busy && !(p.weapon.reloading > 0) && !this.buyOpen && !p.planting && !this.takedown;
+        if (this.touchScope && canAds) p.adsToggle = !p.adsToggle; if (!canAds) p.adsToggle = false;
+        p.ads = canAds && (input.mouse.right || !!p.adsToggle); }
       this.touchScope = false;
       if (p.weapon.busy || !p.weapon.def.scope) p.scoped = false;
       // disparo

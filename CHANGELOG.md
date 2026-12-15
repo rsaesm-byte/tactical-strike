@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.6.0 — 15/12/2026 — Miras nas armas e mirar pela mira (ADS)
+- **Mirar pela mira:** segure o botão direito (no celular, o botão de mira liga/desliga). A arma vem para o centro,
+  a linha de mira alinha com o olho, a visão aproxima (pistola 12%, armas longas 20%), a dispersão cai 55–65%,
+  o recuo cai 30%, a sensibilidade baixa 25% e você anda 25% mais devagar. A cruz da tela some enquanto mira.
+- **Miras de verdade:** red dot compacta (corpo tubular aberto, anéis, base com trava, botão de brilho, lente
+  esverdeada e retículo com ponto + anel) nas armas longas com trilho; mira holográfica do AR-7 agora com retículo;
+  alça e maça de ferro no K-47 e nas escopetas; pistolas miram pela alça do ferrolho; trilho sobe acima de tampas
+  (M-60) para a mira não ficar escondida.
+- Lentes translúcidas (dá para ver através), sem cobrir o alvo.
+
 ## 0.5.1 — 15/12/2026 — Detalhes, luz e sombra nas armas
 - **Detalhes 3D em todas as armas de fogo:** furo escuro do cano, quebra-chamas com 4 fendas e anel, janela de ejeção com
   ferrolho de aço aparecendo e tampa contra poeira aberta, pinos e parafusos com fenda dos dois lados, seletor de tiro,
