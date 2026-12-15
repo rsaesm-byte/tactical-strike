@@ -93,17 +93,42 @@ export class AudioManager {
   gunshot(weapon, pos, { local = false, occluded = false } = {}) {
     if (!this.enabled) return;
     const s = weapon.sound; if (!s) return this.knifeSwing(pos, local);
-    const t = this.ctx.currentTime, d = local ? 0 : this.dist(pos), far = Math.min(1, d / 60);
-    const out = this.out('weapons', local ? null : pos, { refDistance: 6, rolloff: 0.9, occluded, reverb: 0.35 + far * 0.4 });
-    out.gain.value = local ? 0.75 : 1.4;
-    const v = 0.9 + Math.random() * 0.2;
-    if (far < 0.85) this.noiseBurst(out, t, 0.06 * s.crack, { type: 'highpass', freq: 2400 * v, q: 0.7, gain: 0.9 * (1 - far) });
-    this.noiseBurst(out, t, 0.16 * s.body, { type: 'bandpass', freq: s.base * v * (1 - far * 0.5), q: 0.8, gain: 1.0, freqEnd: s.base * 0.4 });
-    this.tone(out, t, 0.18 * s.body, { type: 'sine', freq: s.low * 1.6, freqEnd: s.low * 0.6, gain: 0.9 });
-    this.noiseBurst(out, t + 0.02, 0.5 * s.tail + far * 0.6, { type: 'lowpass', freq: 900 - far * 500, q: 0.5, gain: 0.25 + far * 0.2 });
-    if (local) { // mecânica do ferrolho
-      this.noiseBurst(out, t + 0.05, 0.04, { type: 'bandpass', freq: 3800, q: 6, gain: 0.12 });
+    const d = local ? 0 : this.dist(pos), far = Math.min(1, d / 70);
+    // som viaja a ~343 m/s: tiros distantes chegam com atraso real
+    const t = this.ctx.currentTime + (local ? 0 : Math.min(0.35, d / 343));
+    const out = this.out('weapons', local ? null : pos, { refDistance: 8, rolloff: 0.8, occluded, reverb: 0.3 + far * 0.45 });
+    out.gain.value = local ? 0.8 : 1.5;
+    const v = 0.92 + Math.random() * 0.16;
+    // 1) estalo supersônico (agudo, curto) — some com a distância
+    if (far < 0.9) this.noiseBurst(out, t, 0.035 * s.crack, { type: 'highpass', freq: 3000 * v, q: 0.7, gain: 1.0 * (1 - far), attack: 0.0008 });
+    // 2) explosão do corpo (médio) com queda de frequência
+    this.noiseBurst(out, t, 0.13 * s.body, { type: 'bandpass', freq: s.base * 1.6 * v * (1 - far * 0.55), q: 0.6, gain: 1.1, freqEnd: s.base * 0.35, attack: 0.001 });
+    this.noiseBurst(out, t, 0.06, { type: 'lowpass', freq: 2200 * (1 - far * 0.6), q: 0.4, gain: 0.8, attack: 0.0008 });
+    // 3) grave (soco no peito) — mais forte de perto e na sniper
+    this.tone(out, t, 0.16 * s.body, { type: 'sine', freq: s.low * 1.8, freqEnd: s.low * 0.5, gain: local ? 1.1 : 0.7 * (1 - far * 0.5), attack: 0.002 });
+    this.tone(out, t, 0.05, { type: 'triangle', freq: s.low * 3.2, freqEnd: s.low, gain: 0.35, attack: 0.001 });
+    // 4) cauda/rolagem no ambiente + eco nas paredes (slapback)
+    this.noiseBurst(out, t + 0.02, 0.45 * s.tail + far * 0.7, { type: 'lowpass', freq: 1000 - far * 550, q: 0.4, gain: 0.3 + far * 0.25, attack: 0.02 });
+    const echo = 0.09 + Math.random() * 0.08 + far * 0.1;
+    this.noiseBurst(out, t + echo, 0.2 * s.tail + 0.1, { type: 'bandpass', freq: s.base * 0.9, q: 0.7, gain: 0.22, attack: 0.004 });
+    this.noiseBurst(out, t + echo * 2.1, 0.25 * s.tail + 0.1, { type: 'lowpass', freq: 700, q: 0.5, gain: 0.12, attack: 0.01 });
+    if (local) { // mecânica: ferrolho/slide e mola
+      this.noiseBurst(out, t + 0.03, 0.03, { type: 'bandpass', freq: 4200, q: 7, gain: 0.16 });
+      this.noiseBurst(out, t + 0.06, 0.025, { type: 'bandpass', freq: 2600, q: 5, gain: 0.12 });
+      if (weapon.id === 'sniper') this.boltCycle(t + 0.35);
     }
+  }
+
+  boltCycle(t) { // ferrolho da sniper: abrir, puxar, empurrar, fechar
+    const out = this.out('weapons', null, { reverb: 0.05 }); out.gain.value = 0.6;
+    [[0, 1700, 0.3], [0.12, 2600, 0.35], [0.28, 2200, 0.3], [0.4, 1500, 0.4]].forEach(([dt, f, g]) => { this.noiseBurst(out, t + dt, 0.05, { type: 'bandpass', freq: f, q: 6, gain: g }); this.tone(out, t + dt, 0.04, { type: 'square', freq: f / 5, gain: g * 0.15 }); });
+  }
+
+  shellTink(pos) {
+    if (!this.enabled || this.dist(pos) > 12) return;
+    const t = this.ctx.currentTime, out = this.out('world', pos, { refDistance: 1, rolloff: 2, reverb: 0.1 }); out.gain.value = 0.5;
+    const f = 3800 + Math.random() * 1800;
+    this.tone(out, t, 0.12, { type: 'sine', freq: f, gain: 0.12 }); this.tone(out, t, 0.08, { type: 'sine', freq: f * 1.52, gain: 0.06 });
   }
 
   knifeSwing(pos, local) {

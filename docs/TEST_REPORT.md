@@ -1,5 +1,14 @@
 # Relatório de testes — 15/12/2026
 
+## Rodada v0.2.0 (armas, efeitos e personagens)
+- `npm test`: **17/17** · `tests/browser_features.py`: **12/12** · fumaça: sem erros de console, carregamento 3,5 s.
+- Partidas só de bots (`tests/ai_soak.py`): 1x7 → 0–5 · 3x3 → 3–5 · 7x7 → 5–0 · 5x2 → 5–0; todas terminaram, nenhum bot fora do mapa.
+- Revisão visual por capturas: viewmodels das 4 armas (`tools/viewmodels.py`), fila de personagens em 6 poses e queda
+  (`tools/characters.py`), clarão do jogador e dos bots, impacto em parede.
+- Não testado: GPU real (FPS), celular físico.
+
+## Rodada v0.1.0
+
 Todos os resultados abaixo vieram de execuções reais neste ambiente. Nada foi testado em GPU física,
 em Windows nem em celular físico (o celular foi emulado no Chrome com toque).
 

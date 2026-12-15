@@ -58,7 +58,7 @@ export class Game {
     this.mapGroup = buildMap(this.scene, this.mapDef, p);
     this.setupEnvironment();
     this.effects = new EffectsManager(this.scene, p, BLOOD_LEVELS[this.settings.data.blood]);
-    this.effects.onShellLand = (pos) => this.audio.enabled && this.audio.impact('metal', pos);
+    this.effects.onShellLand = (pos) => this.audio.enabled && this.audio.shellTink(pos);
     this.hud.buildMinimap(this.mapDef);
     this.applyGraphics();
     addEventListener('resize', () => this.resize()); this.resize();
@@ -134,7 +134,7 @@ export class Game {
     if (this.player) this.viewScene.remove(this.player.viewRoot);
     this.actors = []; this.bots = [];
     const player = this.player = new Player({ name: 'Você', team: cfg.team, camera: this.camera, viewScene: this.viewScene });
-    player.setFlashTexture(this.effects.tex.flash);
+    player.setFxTextures(this.effects.tex);
     this.actors.push(player);
     const names = [...BOT_NAMES].sort(() => Math.random() - 0.5);
     const persIds = Object.keys(PERSONALITIES);
@@ -318,6 +318,7 @@ export class Game {
         this.audio.impact('flesh', { x: hx, y: hy, z: hz });
         if (isPlayer) { this.hud.hitmarker(head); this.audio.hitConfirm(head); this.stats.recordHit(def.id, head); }
         if (victim === this.player) this.onPlayerHurt(actor, dealt);
+        if (victim.isBot && !killed) victim.model.hit(dx, dz);
         if (victim.isBot && !killed) { // reage ao ser atingido: sabe a direção do disparo
           victim.heard = { x: actor.x, z: actor.z, t: this.time, dist: maxT };
           if (!victim.target) { victim.memory = { x: actor.x, z: actor.z, y: actor.y, t: this.time, actor }; victim.spot.set(actor, Math.max(victim.spot.get(actor) || 0, 0.7)); }
@@ -338,17 +339,19 @@ export class Game {
         const m = this.player.models[def.id];
         if (m && def.id !== 'knife') { m.eject.updateWorldMatrix(true, false); const v = new THREE.Vector3().setFromMatrixPosition(m.eject.matrixWorld); this.camera.localToWorld(v);
           const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion), up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
-          this.effects.ejectShell(v, right, up); this.effects.muzzleSmoke(this.muzzleWorld(actor)); }
+          this.effects.ejectShell(v, right, up); this.effects.muzzleSmoke(this.muzzleWorld(actor), this.aimDir(actor)); }
       }
     } else {
       const occluded = !this.world.lineOfSight(this.camera.position.x, this.camera.position.y, this.camera.position.z, pos.x, pos.y, pos.z);
       this.audio.gunshot(def, pos, { occluded });
-      if (!w.isMelee) { actor.model.kick(); const m = this.muzzleWorld(actor); this.effects.worldFlash(m.x, m.y, m.z); }
+      if (!w.isMelee) { actor.model.kick(); const m = this.muzzleWorld(actor); this.effects.worldFlash(m.x, m.y, m.z, this.aimDir(actor)); }
     }
     if (!w.isMelee) this.emitSound(actor, def.id === 'sniper' ? 80 : 55, 'shot');
     if (w.mag === 0 && !w.isMelee && isPlayer && w.reserve > 0) setTimeout(() => { if (w.mag === 0 && w.startReload()) this.onReload(actor); }, 250);
     return true;
   }
+
+  aimDir(a) { return { x: -Math.sin(a.yaw) * Math.cos(a.pitch), y: Math.sin(a.pitch), z: -Math.cos(a.yaw) * Math.cos(a.pitch) }; }
 
   muzzleWorld(actor) {
     if (actor === this.player) {
@@ -466,7 +469,7 @@ export class Game {
       const m = b.model;
       if (b.alive) {
         m.root.position.set(b.x, b.y, b.z); m.root.rotation.y = b.yaw;
-        m.animate(dt, { speed: Math.hypot(b.vx, b.vz), aimPitch: b.pitch, crouch: Math.max(0, Math.min(1, (1.8 - b.height) / 0.6)) });
+        m.animate(dt, { speed: Math.hypot(b.vx, b.vz), aimPitch: b.pitch, crouch: Math.max(0, Math.min(1, (1.8 - b.height) / 0.6)), reload: b.weapon.reloading > 0 ? 1 - b.weapon.reloading / b.weapon.def.reloadTime : -1 });
         if (m.currentWeapon !== b.weapon.def.id) m.setWeapon(b.weapon.def.id);
       } else m.animate(dt, {});
     }

@@ -4,11 +4,11 @@ Ambiente de medição: contêiner sem GPU, Chrome headless com WebGL por softwar
 **FPS medido aqui (~3) não representa hardware real** — é CPU emulando a GPU. Por isso as medições abaixo
 separam custo de CPU (confiável) de carga de GPU (contagem de chamadas).
 
-| Métrica (7v7, preset Alto) | Valor medido |
+| Métrica (7v7, preset Alto) | Valor medido (v0.2) |
 |---|---|
-| Atualização da simulação (CPU, sem render) | **0,92–1,4 ms por frame** (meta de 60 FPS = 16,7 ms) |
-| Draw calls por frame (mundo + sombras + viewmodel) | 840 |
-| Triângulos por frame | ~128 mil |
+| Atualização da simulação (CPU, sem render, inclui IK e animação) | **1,0–1,7 ms por frame** (meta de 60 FPS = 16,7 ms) |
+| Draw calls por frame (mundo + sombras + viewmodel) | ~1.230 (v0.1: 840; sem a junção de malhas da v0.2 seriam 2.137) |
+| Triângulos por frame | ~316 mil (v0.1: ~128 mil) |
 | Carregamento (texturas procedurais + mapa) | ~3,4 s na máquina de teste |
 
 ## Otimizações implementadas

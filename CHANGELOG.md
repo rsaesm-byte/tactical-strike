@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## 0.2.0 — 15/12/2026 — Armas, efeitos de tiro e personagens
+- Armas: modelos novos com perfis extrudados e bisel (receptor, guarda-mão com rasgos, carregador curvo,
+  mira holográfica, lanterna, coronha thumbhole, luneta torneada, bipé), texturas de rugosidade.
+- Mãos em 1ª pessoa com dedos articulados, luvas, punho, relógio; braços orientados ao ombro; manga por equipe.
+- Tiro: clarão 3D (estrela + chamas laterais + luz), recuo com giro aleatório, ciclo do ferrolho da sniper (animação e som).
+- Efeitos: fumaça/poeira/névoa de sangue texturizadas com rotação, lascas 3D com física (InstancedMesh),
+  faíscas aditivas, traçantes que viajam a 420 m/s, furos e manchas de sangue redesenhados, gotas no chão.
+- Som: estalo + corpo + grave + cauda + eco (slapback), atraso real pela velocidade do som, tilintar das cápsulas.
+- Personagens: uniforme camuflado procedural por equipe, colete com placas e porta-carregadores, rádio com antena,
+  mochila, capacete com trilhos/fone/montagem NVG, shemagh/balaclava, rosto, joelheiras, botas; 4 tons de pele.
+- Animação: IK de dois ossos (mãos presas à arma, pés plantados no chão), postura de tiro de lado, recarga com a mão
+  no carregador, reação a impacto, respiração, queda em duas fases com arma caindo no chão.
+- Otimização: junção automática de malhas estáticas (`src/core/merge.js`).
+
 ## 0.1.0 — 15/12/2026 — Vertical slice jogável
 - Fundação: estrutura modular, documentação, testes automatizados, Git.
 - Decisão: WebGL/three.js no lugar de Godot (PC + celular, sem instalação).

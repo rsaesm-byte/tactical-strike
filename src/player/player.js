@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { Actor } from '../combat/actor.js';
 import { PLAYER } from '../core/config.js';
 import { buildWeaponModel, buildArms } from '../weapons/weapon_models.js';
+import { makeMuzzleFlash } from '../effects/effects.js';
+import { flattenMerge } from '../core/merge.js';
 
 export class Player extends Actor {
   constructor({ name, team, camera, viewScene }) {
@@ -19,24 +21,23 @@ export class Player extends Actor {
 
   ensureModel(id) {
     if (this.models[id]) return this.models[id];
-    const w = buildWeaponModel(id), arms = buildArms(id);
+    const w = buildWeaponModel(id), arms = buildArms(id, this.team);
+    flattenMerge(w.group, new Set([w.mag, w.slide].filter(Boolean))); flattenMerge(arms);
     const g = new THREE.Group(); g.add(w.group, arms);
     g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
     // clarão do cano (sprite + luz)
-    const flash = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xffd9a0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-    flash.scale.setScalar(id === 'sniper' ? 0.22 : 0.16); flash.visible = false; w.muzzle.add(flash);
-    const light = new THREE.PointLight(0xffb060, 0, 4, 2); w.muzzle.add(light);
+    const flash = makeMuzzleFlash(this.fxTex, id === 'sniper' ? 2.6 : id === 'pistol' ? 1.4 : 2.1); w.muzzle.add(flash);
+    const light = new THREE.PointLight(0xffb060, 0, 5, 2); w.muzzle.add(light);
     this.models[id] = { root: g, ...w, flash, light };
     g.visible = false; this.viewRoot.add(g);
     return this.models[id];
   }
 
-  setFlashTexture(tex) { this.flashTex = tex; for (const m of Object.values(this.models)) { m.flash.material.map = tex; m.flash.material.needsUpdate = true; } }
+  setFxTextures(tex) { this.fxTex = tex; }
 
   showWeapon() {
     for (const m of Object.values(this.models)) m.root.visible = false;
     const m = this.ensureModel(this.weapon.def.id);
-    if (this.flashTex && !m.flash.material.map) { m.flash.material.map = this.flashTex; m.flash.material.needsUpdate = true; }
     m.root.visible = true; this.inspectT = 0; this.scoped = false;
   }
 
@@ -101,7 +102,7 @@ export class Player extends Actor {
   }
 
   applyRecoil(kick) {
-    this.recoilPitch += kick.pitch; this.recoilYaw += kick.yaw; this.punch = 1;
+    this.recoilPitch += kick.pitch; this.recoilYaw += kick.yaw; this.punch = 1; this.kickRoll = (Math.random() - 0.5) * 2; this.newFlash = true;
   }
 
   updateCamera(dt, settings, time) {
@@ -141,10 +142,16 @@ export class Player extends Actor {
     this.swayX = Math.max(-0.05, Math.min(0.05, this.swayX)); this.swayY = Math.max(-0.05, Math.min(0.05, this.swayY));
     const bob = this.bobAmt, bt = this.bobT * 0.5 * Math.PI;
     const r = m.root;
-    const base = { rifle: [0.15, -0.185, -0.5], sniper: [0.15, -0.19, -0.56], pistol: [0.12, -0.15, -0.42], knife: [0.2, -0.2, -0.3] }[def.id];
+    const base = { rifle: [0.16, -0.2, -0.52], sniper: [0.16, -0.205, -0.58], pistol: [0.12, -0.15, -0.42], knife: [0.2, -0.2, -0.3] }[def.id];
     let px = base[0] + this.swayX + Math.sin(bt) * 0.012 * bob, py = base[1] + this.swayY - Math.abs(Math.cos(bt)) * 0.012 * bob - this.landKick * 0.05;
     let pz = base[2] + this.punch * (def.id === 'sniper' ? 0.08 : 0.04);
-    let rx = this.punch * (def.id === 'pistol' ? 0.25 : 0.06), ry = 0.045, rz = 0;
+    let rx = this.punch * (def.id === 'pistol' ? 0.3 : def.id === 'sniper' ? 0.16 : 0.07), ry = 0.045, rz = this.punch * (this.kickRoll || 0) * 0.05;
+    px += this.punch * (this.kickRoll || 0) * 0.006; py += this.punch * 0.008;
+    // sniper: ciclo do ferrolho após o disparo (arma gira e volta)
+    if (def.id === 'sniper' && w.sinceShot > 0.15 && w.sinceShot < 1.2 && w.cooldown > 0) {
+      const k = (w.sinceShot - 0.15) / 1.05, s = Math.sin(k * Math.PI);
+      rz += s * 0.45; py -= s * 0.04; px -= s * 0.03; rx += s * 0.12;
+    }
     if (def.id === 'knife') { px = 0.2 + this.swayX; py = -0.2 + this.swayY; pz = -0.3; ry = 0.4; rx = -0.2;
       const swing = Math.max(0, 1 - w.sinceShot / 0.35); if (swing > 0) { ry += Math.sin(swing * Math.PI) * -1.2; px -= Math.sin(swing * Math.PI) * 0.15; pz -= Math.sin(swing * Math.PI) * 0.12; } }
     if (this.crouching) { px -= 0.01; py += 0.008; rz += 0.04; }
@@ -170,7 +177,7 @@ export class Player extends Actor {
     r.visible = this.scopeT < 0.7;
     r.position.set(px, py, pz); r.rotation.set(rx, ry, rz);
     // clarão
-    if (this.flashT > 0) { this.flashT -= dt; m.flash.visible = true; m.flash.material.rotation = Math.random() * 6; m.light.intensity = 3; }
+    if (this.flashT > 0) { this.flashT -= dt; if (this.newFlash) { m.flash.userData.fire(); this.newFlash = false; } m.light.intensity = 6; }
     else { m.flash.visible = false; m.light.intensity = 0; }
   }
 }

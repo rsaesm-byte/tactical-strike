@@ -1,6 +1,6 @@
 # DEVELOPMENT STATUS
 
-**Versão:** 0.1.0 — vertical slice jogável · **Data:** 15/12/2026
+**Versão:** 0.2.0 — armas, efeitos de tiro e personagens aprimorados · **Data:** 15/12/2026
 **Fase atual:** Fases 01–03 concluídas; início parcial da Fase 04 (IA) já entregue.
 
 ## Funcionando de verdade (executado e testado)
@@ -34,12 +34,12 @@
 6. Progressão (XP, patentes, desafios, skins), perfil.
 
 ## Bugs e limitações conhecidos
-- Modelos de personagens e armas são procedurais (placeholders) — não têm acabamento AAA.
-- Física dos corpos é uma queda procedural, não ragdoll com juntas.
+- Modelos de personagens e armas são procedurais (melhorados na 0.2, ainda placeholders) — não têm acabamento AAA nem rig com skinning.
+- Física dos corpos é uma queda procedural em duas fases (joelhos cedem, corpo tomba), não ragdoll com juntas e colisão.
 - Sem penetração de paredes; colisores são caixas alinhadas aos eixos.
 - Sem oclusão real de áudio por geometria além do teste de linha de visão (lowpass).
 - No visualizador de artefatos do claude.ai o pointer lock pode ser recusado; o jogo cai para mira por movimento livre do mouse. No GitHub Pages / servidor local o pointer lock funciona normalmente.
-- 840 draw calls em 7v7 com sombras de personagens (preset Alto). Em celulares fracos usar Baixo/Muito baixo (sem sombra de personagens).
+- ~1.230 draw calls e ~316 mil triângulos em 7v7 com sombras de personagens (preset Alto). Em celulares fracos usar Baixo/Muito baixo (sem sombra de personagens). Próximo passo: LOD de personagens distantes.
 
 ## Testes realizados (ver TEST_REPORT.md)
 - 17/17 testes Node · 12/12 testes funcionais no Chrome headless · fumaça com capturas · 4 partidas completas de IA.
