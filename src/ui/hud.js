@@ -216,6 +216,9 @@ export class Hud {
     kf.prepend(d); while (kf.children.length > 6) kf.lastChild.remove(); setTimeout(() => d.remove(), 4000);
   }
 
+  // modo treino: placar de desempenho no topo
+  training(text) { const el = $('train-info'); if (!el) return; el.style.display = text ? 'block' : 'none'; if (text && el.textContent !== text) el.textContent = text; }
+
   // sequência de kills: mostra o bônus atual
   streak(n) {
     const el = $('streak'); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
@@ -265,6 +268,7 @@ export class Hud {
     const bt = Math.max(0, Math.ceil(r.bombTimer));
     $('round-timer').textContent = r.phase === 'freeze' ? `0:${String(t).padStart(2, '0')}` : r.phase === 'live' ? (r.bombPlanted ? `💣 ${bt}` : tm) : '—';
     $('round-timer').classList.toggle('low', r.phase === 'live' && (r.bombPlanted || t <= 10));
+    if (game.cfg.mode === 'train') { $('round-timer').textContent = 'TREINO'; $('round-timer').classList.remove('low'); }
     $('round-label').textContent = r.phase === 'freeze' ? `ROUND ${r.round} · PREPARAR` : `ROUND ${r.round}`;
     // recarga
     const rb = $('reload-bar');

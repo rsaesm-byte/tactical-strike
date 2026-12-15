@@ -176,6 +176,17 @@ with sync_playwright() as p:
         g.startMatch({ map: prev, team: 'atk', mode: 'elim', economy: 'infinite', allies: 0, enemies: 1, diffAlly: 3, diffEnemy: 3, roundsToWin: 3, roundTime: 115, mixed: false, friendlyFire: false }); g.bots[0].update = () => {}; g.debugStep(5);
         out.back = g.mapDef.id; return out; }''')
     check('mapa_rio_carrega_e_navega', rio['map'] == 'rio' and all(rio['paths']) and rio['back'] != 'rio', rio)
+    tr = pg.evaluate('''() => { const g = window.__TS; const prev = g.mapDef.id;
+        g.startMatch({ mode: 'train', enemies: 5, diffEnemy: 3, diffAlly: 3, team: 'def', economy: 'comp', allies: 3, roundsToWin: 3, roundTime: 115, mixed: false, friendlyFire: false }); const p = g.player;
+        for (let n = 0; n < 200; n++) g.debugStep(1); const pos0 = g.bots.map((b) => [b.x, b.z]); let jumps = 0, crouch = 0, shots = 0;
+        for (let n = 0; n < 500; n++) { g.debugStep(1); for (const b of g.bots) { if (b.y > 0.3) jumps++; if (b.crouching) crouch++; } }
+        const moved = g.bots.filter((b, i) => Math.hypot(b.x - pos0[i][0], b.z - pos0[i][1]) > 1).length;
+        const e = g.bots[0]; e.health = 1; e.alive = false; e.model.root.visible = false; for (let n = 0; n < 140; n++) g.debugStep(1);
+        const buy = g.canBuyNow(p) && (g.playerBuy('sniper'), p.inventory[1]?.def.id === 'sniper');
+        const out = { map: g.mapDef.id, allies: g.bots.filter((b) => b.team === p.team).length, hp: p.health, moved, jumps, crouch, respawn: e.alive, buy, phase: g.rounds.phase };
+        g.startMatch({ map: prev, team: 'atk', mode: 'elim', economy: 'infinite', allies: 0, enemies: 1, diffAlly: 3, diffEnemy: 3, roundsToWin: 3, roundTime: 115, mixed: false, friendlyFire: false }); g.bots[0].update = () => {}; g.debugStep(5);
+        return out; }''')
+    check('modo_treino_alvos_moveis_sem_tiro', tr['map'] == 'treino' and tr['allies'] == 0 and tr['hp'] == 100 and tr['moved'] >= 3 and tr['jumps'] > 0 and tr['crouch'] > 0 and tr['respawn'] and tr['buy'] and tr['phase'] == 'live', tr)
     af = pg.evaluate('''() => { const g = window.__TS, p = g.player; for (let n = 0; n < 3000 && g.rounds.phase !== 'live'; n++) g.debugStep(1);
         const e = g.bots[0]; e.update = () => {}; e.alive = true; e.health = 100; e.armor = 0; e.model.reset(); g.playerBuy('k47'); p.switchTo(1); p.weapon.equipping = 0;
         p.x = -20; p.z = 0; p.y = 0; p.yaw = -Math.PI / 2; e.x = -12; e.z = 0; e.y = 0; p.pitch = Math.atan2(1.3 - p.eyeY, 8); g.debugStep(2);

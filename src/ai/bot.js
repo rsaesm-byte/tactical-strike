@@ -178,6 +178,7 @@ export class Bot extends Actor {
   // ---------- ATUALIZAÇÃO ----------
   update(game, dt) {
     if (!this.alive) return;
+    if (game.cfg.mode === 'train') return this.trainUpdate(game, dt);
     if (this.blindT > 0) { this.blindT -= dt; if (this.target) { this.target = null; } this.aimErrYaw += (Math.random() - 0.5) * dt * 3; }
     this.stateTime += dt;
     // atualização com frequência variável (otimização): percepção a cada ~0.1s
@@ -193,6 +194,40 @@ export class Bot extends Actor {
     this.updateAim(game, dt);
     this.updateMovement(game, dt);
     this.updateFire(game, dt);
+  }
+
+  // Modo treino: alvo vivo que não atira. Fica de frente para o jogador e alterna entre andar de lado,
+  // ir para frente/trás, zigue-zague, pular, agachar e parar; muda de ação a cada 0,4–1,6 s.
+  trainUpdate(game, dt) {
+    for (const k of [1, 2, 3]) this.inventory[k]?.update(dt);
+    const p = game.player;
+    this.target = null;
+    const want = Math.atan2(this.x - p.x, this.z - p.z); let dy = want - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.yaw += dy * Math.min(1, dt * 6); this.aimYaw = this.yaw; this.pitch = 0;
+    this.trT = (this.trT ?? 0) - dt;
+    if (this.trT <= 0) {
+      const acts = ['left', 'right', 'fwd', 'back', 'zig', 'jump', 'crouch', 'stop', 'left', 'right', 'crouchwalk'];
+      this.trAct = acts[(Math.random() * acts.length) | 0]; this.trT = 0.4 + Math.random() * 1.2; this.trZig = Math.random() < 0.5 ? 1 : -1;
+      if (this.trAct === 'jump' && this.onGround) this.vy = PLAYER.jumpVelocity;
+    }
+    // eixos relativos ao jogador: frente = em direção a ele, lado = perpendicular
+    const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), sx = -fz, sz = fx;
+    let mx = 0, mz = 0; const a = this.trAct;
+    if (a === 'left' || a === 'crouchwalk') { mx = sx; mz = sz; } else if (a === 'right') { mx = -sx; mz = -sz; }
+    else if (a === 'fwd') { mx = fx * 0.7; mz = fz * 0.7; } else if (a === 'back') { mx = -fx; mz = -fz; }
+    else if (a === 'zig') { const k = Math.sin(game.time * 7) > 0 ? 1 : -1; mx = sx * k; mz = sz * k; }
+    else if (a === 'jump') { mx = sx * this.trZig * 0.6; mz = sz * this.trZig * 0.6; if (this.onGround && Math.random() < dt * 1.5) this.vy = PLAYER.jumpVelocity; }
+    // não chega muito perto do jogador nem sai do campo (fica a leste da linha de tiro)
+    const dp = Math.hypot(this.x - p.x, this.z - p.z);
+    if (dp < 7) { mx -= fx; mz -= fz; } if (this.x < -11) mx += 1;
+    const b = game.world.bounds; if (this.z < b.minZ + 1.5) mz += 1; if (this.z > b.maxZ - 1.5) mz -= 1; if (this.x > b.maxX - 1.5) mx -= 1;
+    const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
+    this.wantCrouch = a === 'crouch' || a === 'crouchwalk'; this.crouching = this.wantCrouch;
+    this.height += ((this.crouching ? PLAYER.crouchHeight : PLAYER.height) - this.height) * Math.min(1, dt * 10);
+    const sp = (this.crouching ? PLAYER.crouchSpeed : PLAYER.walkSpeed) * (this.weapon?.def.moveSpeed || 1), acc = 40 * dt;
+    this.vx += Math.max(-acc, Math.min(acc, mx * sp - this.vx)); this.vz += Math.max(-acc, Math.min(acc, mz * sp - this.vz));
+    this.vy -= PLAYER.gravity * dt;
+    const px = this.x, pz = this.z; game.world.moveBody(this, dt, PLAYER.stepHeight);
+    if (ml > 0.3 && Math.hypot(this.x - px, this.z - pz) < 0.2 * sp * dt) this.trT = 0; // bateu em algo: troca de ação
   }
 
   updateAim(game, dt) {

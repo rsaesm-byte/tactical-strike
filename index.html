@@ -41,11 +41,11 @@
   <div class="menu-right">
     <section class="panel" id="panel-play">
       <h2>Partida clássica</h2>
-      <p class="muted">Mapa: <b id="m-map-name">Desert Compound</b> · bombsites A e B · compra de armas com B</p>
+      <p class="muted">Mapa: <b id="m-map-name">Desert Compound</b> · <span id="m-map-sub">bombsites A e B</span> · compra de armas com B</p>
       <div class="grid2">
         <label>Mapa<select id="m-map"><option value="desert_compound">Desert Compound</option><option value="rio">Rio de Janeiro (morro e orla)</option></select></label>
         <label>Seu time<select id="m-team"><option value="atk">Terroristas (plantam a bomba)</option><option value="def">Contra-Terroristas (defendem)</option></select></label>
-        <label>Modo<select id="m-mode"><option value="bomb">Bomba (plantar e desarmar)</option><option value="elim">Só eliminação</option></select></label>
+        <label>Modo<select id="m-mode"><option value="bomb">Bomba (plantar e desarmar)</option><option value="elim">Só eliminação</option><option value="train">Treino (alvos não atiram, qualquer arma)</option></select></label>
         <label>Faca<select id="m-knife"></select></label>
         <label>Economia<select id="m-eco"><option value="comp">Competitiva ($800 inicial)</option><option value="infinite">Dinheiro infinito</option></select></label>
         <label>Aliados (bots)<input id="m-allies" type="range" min="0" max="6" value="4"><output></output></label>
@@ -164,6 +164,7 @@
   <div id="spectate"></div>
   <div id="buy-menu"></div>
   <div id="streak"></div>
+      <div id="train-info"></div>
       <div id="money-box"><span id="money">$ 800</span><small id="money-delta"></small></div>
   <div id="bomb-icon" title="Você está com a bomba">💣</div>
   <div id="progress"><span id="progress-label"></span><div><i></i></div></div>

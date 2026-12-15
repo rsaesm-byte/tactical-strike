@@ -15,7 +15,8 @@ import { BuyMenu } from '../ui/buymenu.js';
 import { RadialBuyMenu } from '../ui/radialbuy.js';
 import { defineDesertCompound } from '../maps/desert_compound.js';
 import { defineRio } from '../maps/rio.js';
-export const MAPS = { desert_compound: { name: 'Desert Compound', define: defineDesertCompound }, rio: { name: 'Rio de Janeiro', define: defineRio } };
+import { defineTreino } from '../maps/treino.js';
+export const MAPS = { desert_compound: { name: 'Desert Compound', define: defineDesertCompound }, rio: { name: 'Rio de Janeiro', define: defineRio }, treino: { name: 'Campo de Treino', define: defineTreino } };
 import { buildMap } from '../maps/map_builder.js';
 import { getMaterialTextures } from '../maps/textures.js';
 import { NavGrid } from '../ai/navgrid.js';
@@ -166,6 +167,7 @@ export class Game {
 
   // ---------- Partida ----------
   startMatch(cfg) {
+    if (cfg.mode === 'train') cfg = { ...cfg, map: 'treino', economy: 'infinite', team: 'atk', allies: 0, enemies: Math.max(1, cfg.enemies || 6), roundsToWin: 99, roundTime: 99999, friendlyFire: false };
     this.loadMap(cfg.map || this.mapDef.id);
     this.cfg = { ...MODE_DEFAULTS, mode: 'bomb', economy: 'comp', ...cfg };
     this.economy = new EconomyManager({ infinite: this.cfg.economy === 'infinite' });
@@ -210,6 +212,7 @@ export class Game {
     this.rounds.on('roundEnd', (e) => this.onRoundEnd(e));
     this.rounds.on('matchOver', (e) => this.onMatchOver(e));
     this.matchStats = { kills: 0, deaths: 0, start: this.time };
+    this.train = this.cfg.mode === 'train' ? { kills: 0, heads: 0, shots: 0, hits: 0, t0: this.time } : null; this.hud.training?.(null);
     this.menuMode = false; this.running = true; this.paused = false;
     this.hud.show(true);
     this.rounds.startMatch();
@@ -235,7 +238,7 @@ export class Game {
       if (a.isBot) {
         this.botBuy(a);
         a.routeName = Math.random() < 0.35 + a.diff.coordination * 0.5 ? mainPlan : plans[(Math.random() * plans.length) | 0];
-        a.routeIdx = 0; const hk = holdKeys[holdI++ % holdKeys.length]; const list = this.holds[hk]; a.holdWp = list[(Math.random() * list.length) | 0];
+        a.routeIdx = 0; const hk = holdKeys.length ? holdKeys[holdI++ % holdKeys.length] : null; const list = hk ? this.holds[hk] : null; a.holdWp = list?.length ? list[(Math.random() * list.length) | 0] : null;
         a.holdUntil = 25 + Math.random() * 30 * (1 - a.aggression);
         a.onRoundStart(this);
         a.model.reset(); a.model.root.visible = true; a.model.setWeapon(a.weapon.def.id, a.weapon.def.skin);
@@ -251,7 +254,7 @@ export class Game {
   }
 
   // ---------- Compra ----------
-  canBuyNow() { return this.player.alive && (this.cfg.economy === 'infinite' ? this.rounds.phase !== 'end' : this.buyTimeLeft > 0) && this.rounds.phase !== 'over'; }
+  canBuyNow() { if (this.cfg.mode === 'train') return true; return this.player.alive && (this.cfg.economy === 'infinite' ? this.rounds.phase !== 'end' : this.buyTimeLeft > 0) && this.rounds.phase !== 'over'; }
   openBuyMenu() {
     if (!this.canBuyNow()) { this.hud.message('', 'O tempo de compra acabou', 1.2); return; }
     this.buyMenu.open(); this.buyOpen = true; if (document.pointerLockElement) document.exitPointerLock();
@@ -323,6 +326,25 @@ export class Game {
       roundsWon: this.rounds.score[p.team], time: this.time - this.matchStats.start, score: `${this.rounds.score.atk}-${this.rounds.score.def}` });
     this.running = false;
     this.onMatchEnd?.({ won, score: e.score, actors: this.actors, team: p.team });
+  }
+
+  // ---------- Modo treino ----------
+  updateTraining(dt) {
+    const T = this.train ||= { kills: 0, heads: 0, shots: 0, hits: 0, t0: this.time };
+    this.player.money = ECONOMY.max; // dinheiro infinito: compra qualquer arma quantas vezes quiser
+    const sp = this.mapDef.spawns.def;
+    for (const a of this.actors) {
+      // munição infinita na reserva
+      for (const k of [1, 2]) { const w = a.inventory[k]; if (w && Number.isFinite(w.def.reserve) && w.reserve < w.def.reserve) w.reserve = w.def.reserve; }
+      if (a.alive) continue;
+      a.respawnT = (a.respawnT ?? 1.6) - dt; if (a.respawnT > 0) continue; a.respawnT = undefined;
+      let x, z; if (a === this.player) [x, z] = this.mapDef.spawns.atk[0]; else { const far = sp.filter(([px, pz]) => Math.hypot(px - this.player.x, pz - this.player.z) > 6); [x, z] = (far.length ? far : sp)[(Math.random() * (far.length || sp.length)) | 0]; }
+      a.resetForRound(100, a === this.player ? 100 : 0, false); a.alive = true; a.health = 100; a.x = x + (Math.random() - 0.5); a.z = z + (Math.random() - 0.5); a.y = 0; a.vx = a.vz = a.vy = 0;
+      if (a.isBot) { a.model.reset(); a.model.root.visible = true; a.model.setWeapon(a.weapon.def.id, a.weapon.def.skin); a.yaw = Math.atan2(a.x - this.player.x, a.z - this.player.z); }
+      else { a.switchTo(a.inventory[1] ? 1 : 2); a.showWeapon(); this.deathCam = null; }
+    }
+    const acc = T.shots ? Math.round(T.hits / T.shots * 100) : 0, hs = T.kills ? Math.round(T.heads / T.kills * 100) : 0, min = Math.max(1 / 60, (this.time - T.t0) / 60);
+    this.hud.training?.(`TREINO · abates ${T.kills} · headshots ${hs}% · precisão ${acc}% · ${(T.kills / min).toFixed(1)} abates/min`);
   }
 
   aliveCount() { const c = { atk: 0, def: 0 }; for (const a of this.actors) if (a.alive) c[a.team]++; return c; }
@@ -665,7 +687,7 @@ export class Game {
         this.effects.bloodHit(hx, hy, hz, dir, this.world, head);
         if (head && killed) { this.effects.headshotBurst(hx, hy, hz, dir, this.world); if (victim.isBot) this.blowHead(victim, { x: hx, y: hy, z: hz }, dir); }
         this.audio.impact('flesh', { x: hx, y: hy, z: hz });
-        if (isPlayer) { this.hud.hitmarker(head); this.audio.hitConfirm(head); this.stats.recordHit(def.id, head); }
+        if (isPlayer) { this.hud.hitmarker(head); this.audio.hitConfirm(head); this.stats.recordHit(def.id, head); if (this.train && pI === 0) this.train.hits++; }
         if (victim === this.player) this.onPlayerHurt(actor, dealt);
         if (victim.isBot && !killed) victim.model.hit(dx, dz);
         if (victim.isBot && !killed) { // reage ao ser atingido: sabe a direção do disparo
@@ -699,6 +721,7 @@ export class Game {
       if (def.silent) this.audio.bowShot(pos, false, occluded); else this.audio.gunshot(def, pos, { occluded });
       if (!w.isMelee && !def.silent) { actor.model.kick(); const m = this.muzzleWorld(actor); this.effects.worldFlash(m.x, m.y, m.z, this.aimDir(actor)); }
     }
+    if (isPlayer && this.train && !w.isMelee) this.train.shots++;
     if (def.silent) this.emitSound(actor, 7, 'throw');
     else if (AMMO[def.ammo]?.tracer && !w.isMelee) this.emitSound(actor, 75, 'shot'); // traçante entrega a posição de mais longe
     else if (!w.isMelee) this.emitSound(actor, def.category === 'sniper' ? 80 : 55, 'shot');
@@ -757,6 +780,7 @@ export class Game {
       if (head) { this.hud.headshotToon(victim.team); if (!played) this.audio.headshotVoice(); }
     }
     if (victim === this.player) this.voices?.play('death', { force: true });
+    if (this.cfg.mode === 'train' && killer === this.player && victim !== this.player && this.train) { this.train.kills++; if (head) this.train.heads++; }
     if (victim === this.player) { this.player.streak = 0; this.player.furyT = 0; }
     if (killer === this.player && victim !== this.player && victim.team !== this.player.team) { const p = this.player; p.streak = Math.min(5, (p.streak || 0) + 1);
       if (def.category === 'melee') { p.furyT = 4; this.hud.message('', 'FÚRIA DA FACA! MÁXIMO POR 4 s', 2); this.audio.hitConfirm(true); }
@@ -917,8 +941,8 @@ export class Game {
       const m = b.model;
       if (b.alive) {
         m.root.position.set(b.x, b.y, b.z); m.root.rotation.y = b.yaw;
-        m.animate(dt, { speed: Math.hypot(b.vx, b.vz), aimPitch: b.pitch, crouch: Math.max(0, Math.min(1, (1.8 - b.height) / 0.6)), reload: b.weapon.reloading > 0 ? 1 - b.weapon.reloading / (b.weapon.reloadTotal || b.weapon.def.reloadTime) : -1 });
         if (m.currentWeapon !== b.weapon.def.id || m.currentSkin !== b.weapon.def.skin) m.setWeapon(b.weapon.def.id, b.weapon.def.skin);
+        m.animate(dt, { speed: Math.hypot(b.vx, b.vz), aimPitch: b.pitch, crouch: Math.max(0, Math.min(1, (1.8 - b.height) / 0.6)), reload: b.weapon.reloading > 0 ? 1 - b.weapon.reloading / (b.weapon.reloadTotal || b.weapon.def.reloadTime) : -1 });
         m.bombPack.visible = !!b.hasBomb;
         if (b.heldBy && this.takedown) { const h = Math.min(1, this.takedown.t / 0.35); m.neck.rotation.x = -0.75 * h; m.spine.rotation.x = -0.25 * h; }
       } else m.animate(dt, {});
@@ -938,7 +962,8 @@ export class Game {
     this.grenades.update(dt); this.tknives.update(dt); this.projectiles.update(dt); this.bomb.update(dt);
     if (this.rounds.phase === 'live') this.buyTimeLeft -= dt; else if (this.rounds.phase === 'freeze') this.buyTimeLeft = Math.max(this.buyTimeLeft, 0);
     if (this.playerBlind > 0) this.playerBlind = Math.max(0, this.playerBlind - dt);
-    this.rounds.update(dt, this.aliveCount());
+    if (this.cfg.mode === 'train') this.updateTraining(dt); // treino: round nunca acaba, alvos renascem
+    this.rounds.update(dt, this.cfg.mode === 'train' ? { atk: 1, def: 1 } : this.aliveCount());
     this.effects.update(dt, this.camera);
     this.updateDust();
     // áudio: ouvinte na câmera

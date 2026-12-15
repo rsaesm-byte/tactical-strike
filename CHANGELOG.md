@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.13.0 — 15/12/2026 — Modo treino
+- **Jogar → Modo → Treino:** campo de tiro fechado e pequeno (40 × 26 m) com linha de tiro, marcações de distância
+  a cada 5 m, coberturas baixas, pilares e caixotes.
+- Os alvos (bots) **não atiram**: andam de um lado para o outro, vão para frente e para trás, fazem zigue-zague,
+  pulam, agacham e andam agachados, sempre virados para você e sem chegar perto demais.
+- Dinheiro e munição infinitos e compra liberada o tempo todo (B): dá para testar **qualquer arma**, mira, munição
+  especial, granadas e facas. Alvo morto renasce em 1,6 s; não existe fim de round.
+- Placar de treino no topo: abates, % de headshots, precisão e abates por minuto. Escolha quantos alvos com
+  "Adversários" (padrão 6).
+
 ## 0.12.0 — 15/12/2026 — Minhas vozes
 - **Configurações → Minhas vozes:** grave a própria voz pelo microfone (até 8 s, PC ou celular) ou envie um arquivo de
   áudio para 10 momentos: matar, headshot, faca/execução, 2+ kills em 4 s, morrer, plantar, desarmar, ganhar round,

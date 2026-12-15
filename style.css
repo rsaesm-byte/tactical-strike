@@ -268,3 +268,6 @@ body.touch #money-box { left: 50%; transform: translateX(-108%); bottom: 54px; f
 .vc-clip button { border: 0; background: rgba(60, 160, 90, .35); color: #fff; padding: 5px 9px; font: 600 12px system-ui; cursor: pointer; } .vc-clip .vc-del { background: rgba(160, 40, 40, .45); }
 .vc-msg { margin-top: 6px; font-weight: 700; } .vc-msg.ok { color: #8dff9f; } .vc-msg.bad { color: #ff8a8a; }
 .vc-up { display: inline-flex; align-items: center; text-transform: uppercase; letter-spacing: .5px; }
+
+#train-info { position: absolute; top: 96px; left: 50%; transform: translateX(-50%); display: none; padding: 5px 14px; border-radius: 8px; background: rgba(15, 30, 45, .8); border: 1px solid rgba(242, 194, 48, .6); color: #f2c230; font: 800 14px system-ui; white-space: nowrap; pointer-events: none; text-shadow: 0 1px 2px #000; }
+label.dim { opacity: .4; }

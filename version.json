@@ -1,5 +1,5 @@
 {
- "version": "0.12.0",
+ "version": "0.13.0",
  "files": [
   "src/ai/bot.js",
   "src/ai/character_model.js",
@@ -23,6 +23,7 @@
   "src/maps/map_builder.js",
   "src/maps/rio.js",
   "src/maps/textures.js",
+  "src/maps/treino.js",
   "src/player/input.js",
   "src/player/player.js",
   "src/settings/settings.js",

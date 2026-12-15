@@ -41,7 +41,12 @@ export class Menu {
     if (last.map) $('m-map').value = last.map;
     const mapName = () => { $('m-map-name').textContent = $('m-map').selectedOptions[0].textContent; };
     mapName(); $('m-map').addEventListener('change', () => { mapName(); this.onMapPreview?.($('m-map').value); }); // mostra o mapa no fundo do menu
-    if (last.mode) $('m-mode').value = last.mode; if (last.economy) $('m-eco').value = last.economy; $('m-mixed').checked = !!last.mixed; $('m-ff').checked = !!last.friendlyFire;
+    if (last.mode) $('m-mode').value = last.mode;
+    // treino: mapa pequeno próprio, sem aliados; só escolhe quantos alvos e a dificuldade não importa
+    const syncMode = () => { const tr = $('m-mode').value === 'train'; for (const id of ['m-map', 'm-team', 'm-eco', 'm-allies', 'm-rounds', 'm-time', 'm-ff']) { const el = $(id); if (el) { el.disabled = tr; el.closest('label')?.classList.toggle('dim', tr); } }
+      $('m-map-sub').textContent = tr ? 'alvos móveis que não atiram, dinheiro e munição infinitos' : 'bombsites A e B';
+      if (tr) $('m-map-name').textContent = 'Campo de Treino'; else $('m-map-name').textContent = $('m-map').selectedOptions[0].textContent; };
+    $('m-mode').addEventListener('change', syncMode); syncMode(); if (last.economy) $('m-eco').value = last.economy; $('m-mixed').checked = !!last.mixed; $('m-ff').checked = !!last.friendlyFire;
     document.querySelectorAll('#panel-play input[type=range]').forEach((r) => { const o = r.nextElementSibling; const upd = () => { o.textContent = r.value; }; r.addEventListener('input', upd); upd(); });
     $('btn-start').addEventListener('click', () => {
       const cfg = {

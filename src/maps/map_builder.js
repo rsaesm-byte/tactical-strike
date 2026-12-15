@@ -65,8 +65,9 @@ export function buildMap(scene, def, preset) {
   // chão de areia (o Rio corta na linha do mar para a água aparecer)
   const [gx0, gx1, gz0, gz1] = def.groundRect || [-200, 200, -200, 200], GW = gx1 - gx0, GD = gz1 - gz0;
   const groundGeo = new THREE.PlaneGeometry(GW, GD, 1, 1);
-  const uv = groundGeo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * GW / TEXTURE_SCALE.sand, uv.getY(i) * GD / TEXTURE_SCALE.sand);
-  const ground = new THREE.Mesh(groundGeo, pbrMaterial('sand'));
+  const gk = def.groundKind || 'sand', gs = TEXTURE_SCALE[gk] || 6;
+  const uv = groundGeo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * GW / gs, uv.getY(i) * GD / gs);
+  const ground = new THREE.Mesh(groundGeo, pbrMaterial(gk));
   ground.rotation.x = -Math.PI / 2; ground.position.set((gx0 + gx1) / 2, 0, (gz0 + gz1) / 2); ground.receiveShadow = true; group.add(ground);
   // trilhas de terra mais escura (variação no chão) — só no Desert Compound
   if (!def.buildExtras) {
