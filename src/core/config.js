@@ -79,11 +79,21 @@ export const ECONOMY = {
 // Categorias do menu de compra (ordem = teclas 1..6)
 // Miras compráveis (encaixam na arma principal; snipers e G-3 já têm luneta própria)
 export const OPTICS = {
+  pdot:   { id: 'pdot', name: 'Red Dot de pistola', price: 150, zoom: 0.14, eye: 0.3, pistol: true, desc: 'Mira pequena no ferrolho da pistola: ponto vermelho rápido' },
   iron:   { id: 'iron', name: 'Mira de ferro rebatível', price: 0, zoom: 0.14, eye: 0.3, desc: 'Alça e maça de metal no trilho (troca a mira atual)' },
   reddot: { id: 'reddot', name: 'Red Dot T-1', price: 200, zoom: 0.2, eye: 0.21, desc: 'Ponto vermelho: mira rápida, campo de visão aberto' },
   holo:   { id: 'holo', name: 'Holográfica EX-3', price: 300, zoom: 0.23, eye: 0.22, desc: 'Janela larga com anel de 65 MOA: ótima em movimento' },
   acog:   { id: 'acog', name: 'Luneta 4x Prisma', price: 650, zoom: 0.75, eye: 0.13, adsBonus: 0.12, desc: 'Aproximação 4x com retículo em divisa: média distância' },
   scope8: { id: 'scope8', name: 'Luneta 8x Longa', price: 950, eye: 0.13, scope: { fov: 14, fov2: 7, moveMult: 0.7 }, desc: 'Luneta de atirador 8x (2º clique 16x): longa distância' },
+};
+
+// Tipos de munição (valem para a arma principal e a pistola; ficam até você trocar)
+export const AMMO = {
+  fmj:    { id: 'fmj', name: 'Comum (FMJ)', price: 0, dmg: 1, desc: 'Munição padrão, sem efeitos' },
+  tracer: { id: 'tracer', name: 'Traçante', price: 150, dmg: 1, tracer: 0xff4a1e, desc: 'Todo tiro deixa um risco luminoso vermelho: você vê onde acerta (os inimigos também)' },
+  ap:     { id: 'ap', name: 'Perfurante (AP)', price: 450, dmg: 0.92, penAdd: 0.2, wall: true, tracer: null, desc: 'Atravessa colete e paredes finas e caixas (perde 45% do dano do outro lado)' },
+  hp:     { id: 'hp', name: 'Expansiva (HP)', price: 300, dmg: 1.25, penMul: 0.6, desc: '+25% de dano em quem está sem colete; pior contra colete' },
+  inc:    { id: 'inc', name: 'Incendiária', price: 550, dmg: 0.95, burn: 3, tracer: 0xffa526, desc: 'Põe fogo no alvo por 3 s (dano contínuo) e risca laranja' },
 };
 
 export const BUY_MENU = [
@@ -92,9 +102,10 @@ export const BUY_MENU = [
   { id: 'shotguns', name: 'Escopetas', items: ['shot_s12', 'shot_a8'] },
   { id: 'rifles', name: 'Fuzis', items: ['f2', 'k47', 'rifle', 'g3'] },
   { id: 'snipers', name: 'Snipers e pesadas', items: ['scout', 'sniper', 'lmg'] },
-  { id: 'optics', name: 'Miras', items: ['optic:reddot', 'optic:holo', 'optic:acog', 'optic:scope8', 'optic:iron'] },
+  { id: 'optics', name: 'Miras', items: ['optic:reddot', 'optic:holo', 'optic:acog', 'optic:scope8', 'optic:pdot', 'optic:iron'] },
+  { id: 'ammo', name: 'Munição', items: ['ammo:tracer', 'ammo:ap', 'ammo:hp', 'ammo:inc', 'ammo:fmj', 'ammo'] },
   { id: 'specials', name: 'Especiais', items: ['bow', 'xbow', 'gl'] },
-  { id: 'gear', name: 'Equipamento e granadas', items: ['vest', 'vestHelmet', 'he', 'flash', 'smoke', 'molotov', 'decoy', 'tknife', 'ammo'] },
+  { id: 'gear', name: 'Equipamento e granadas', items: ['vest', 'vestHelmet', 'he', 'flash', 'smoke', 'molotov', 'decoy', 'tknife'] },
   { id: 'knives', name: 'Facas (grátis)', items: Object.keys(KNIVES).map((k) => 'knife:' + k) },
 ];
 

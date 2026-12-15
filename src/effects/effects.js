@@ -162,6 +162,7 @@ export class EffectsManager {
     this.tracers = [];
     const tg = new THREE.BoxGeometry(0.012, 0.012, 1); tg.translate(0, 0, -0.5);
     const tmat = new THREE.MeshBasicMaterial({ color: 0xffd890, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    this.tracerMat = tmat; this.tracerMats = {};
     for (let i = 0; i < 32; i++) { const m = new THREE.Mesh(tg, tmat); m.visible = false; m.frustumCulled = false; scene.add(m); this.tracers.push({ m, a: new THREE.Vector3(), d: new THREE.Vector3(), len: 0, t: 0, active: false }); }
     // clarões dos bots (pool)
     this.flashes = [];
@@ -354,8 +355,10 @@ export class EffectsManager {
   bloodPool(x, z) { if (this.blood >= 0.7) this.addDecal('blood', x, 0, z, 0, 1, 0, 1.2 + Math.random() * 0.6); }
 
   // traçante que viaja a ~420 m/s com rastro de 2,2 m
-  tracer(ax, ay, az, bx, by, bz) {
+  tracer(ax, ay, az, bx, by, bz, color = null, thick = 1) {
     const t = this.tracers.find((t) => !t.active) || this.tracers[0];
+    t.m.material = color ? (this.tracerMats[color] ||= new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })) : this.tracerMat;
+    t.m.scale.set(thick, thick, 1); t.thick = thick; t.speed = color ? 260 : 420; t.trail = color ? 7 : 2.2;
     t.a.set(ax, ay, az); t.d.set(bx - ax, by - ay, bz - az); t.len = t.d.length(); if (t.len < 1) return; t.d.divideScalar(t.len);
     t.t = 0; t.active = true; t.m.visible = true;
     t.m.position.copy(t.a); t.m.lookAt(bx, by, bz); t.m.rotateY(Math.PI); // geometria aponta para -Z
@@ -375,6 +378,13 @@ export class EffectsManager {
     const f = this.flashes[this.flashIdx++ % this.flashes.length];
     f.light.position.set(x, y, z); f.light.intensity = 9 * k; f.light.distance = 7 + 4 * k; f.life = 0.05;
   }
+  // corpo pegando fogo (munição incendiária)
+  burning(x, y, z) {
+    for (let i = 0; i < 2; i++) this.add.spawn(x + (Math.random() - 0.5) * 0.35, y + Math.random() * 1.2, z + (Math.random() - 0.5) * 0.35, (Math.random() - 0.5) * 0.3, 1 + Math.random(), (Math.random() - 0.5) * 0.3,
+      { life: 0.4 + Math.random() * 0.3, size: 0.12, sizeEnd: 0.02, gravity: -1, drag: 1, color: [1, 0.55 + Math.random() * 0.2, 0.15] });
+    if (Math.random() < 0.3) this.smoke.spawn(x, y + 1.4, z, 0, 0.8, 0, { life: 1.2, size: 0.2, sizeEnd: 0.8, gravity: -0.3, drag: 1, color: [0.15, 0.15, 0.15], alpha: 0.5, ground: false, spin: 1 });
+  }
+
   // fumaça fina saindo do cano quente
   barrelSmoke(x, y, z, heat) {
     this.smoke.spawn(x, y, z, (Math.random() - 0.5) * 0.08, 0.25 + Math.random() * 0.2, (Math.random() - 0.5) * 0.08,
@@ -474,10 +484,10 @@ export class EffectsManager {
     if (any || this.debrisDirty) { this.debrisMesh.instanceMatrix.needsUpdate = true; this.debrisDirty = any; }
     // traçantes
     for (const t of this.tracers) if (t.active) {
-      t.t += dt; const head = t.t * 420, tail = Math.max(0, head - 2.2);
+      t.t += dt; const head = t.t * (t.speed || 420), tail = Math.max(0, head - (t.trail || 2.2));
       if (tail >= t.len) { t.active = false; t.m.visible = false; continue; }
       const h = Math.min(head, t.len);
-      t.m.position.copy(t.a).addScaledVector(t.d, tail); t.m.scale.set(1, 1, Math.max(0.05, h - tail));
+      t.m.position.copy(t.a).addScaledVector(t.d, tail); t.m.scale.set(t.thick || 1, t.thick || 1, Math.max(0.05, h - tail));
     }
     for (const f of this.flashes) if (f.life > 0) { f.life -= dt; if (f.life <= 0) { f.f.visible = false; f.light.intensity = 0; f.light.distance = 9; } }
     for (const s of this.shells) if (s.life > 0) {

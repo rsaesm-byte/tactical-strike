@@ -207,7 +207,7 @@ export class Hud {
     const p = game.player, w = p.weapon, s = game.settings.data, r = game.rounds;
     $('hp').textContent = p.health; $('hp').classList.toggle('low', p.health <= 25);
     $('armor').textContent = p.armor;
-    $('weapon-name').textContent = w.def.name;
+    $('weapon-name').textContent = w.def.name + (w.def.ammo ? ' · ' + ({ tracer: 'TRAÇANTE', ap: 'PERFURANTE', hp: 'EXPANSIVA', inc: 'INCENDIÁRIA' })[w.def.ammo] : '');
     const melee = w.isMelee;
     const nade = w.def.category === 'grenade';
     $('ammo-mag').textContent = melee ? '—' : nade ? p.grenades.length : w.mag; $('ammo-mag').classList.toggle('low', !melee && w.mag <= w.def.magSize * 0.2);

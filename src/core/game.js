@@ -7,7 +7,7 @@ import { EconomyManager, buy, botShoppingList } from '../combat/economy.js';
 import { GrenadeSystem, solveThrowPitch } from '../weapons/grenades.js';
 import { ThrowKnifeSystem } from '../weapons/throwknives.js';
 import { ProjectileSystem } from '../weapons/projectiles.js';
-import { KNIVES, THROW_KNIFE, OPTICS } from './config.js';
+import { KNIVES, THROW_KNIFE, OPTICS, AMMO } from './config.js';
 import { BombSystem, inSite } from './bomb.js';
 import { buildWeaponModel } from '../weapons/weapon_models.js';
 import { flattenMerge } from './merge.js';
@@ -503,7 +503,7 @@ export class Game {
     if (owner && owner !== victim) victim.damageBy.set(owner, (victim.damageBy.get(owner) || 0) + dealt);
     if (victim === this.player && owner) this.onPlayerHurt(owner, dealt); else if (victim === this.player) { this.hud.damage(dealt, 0); this.audio.hurt(); }
     if (victim.isBot && !killed && dir) victim.model.hit(dir.x, dir.z);
-    if (killed) this.handleKill(victim, source === 'bomb' ? null : owner, GRENADES[source] || WEAPONS[source] || { name: source === 'bomb' ? 'Bomba' : source, id: source, category: 'grenade' }, false, dir || { x: 0, y: 0, z: 1 });
+    if (killed) this.handleKill(victim, source === 'bomb' ? null : owner, (source === 'inc' ? { id: 'inc', name: 'Fogo (incendiária)', category: 'grenade' } : null) || GRENADES[source] || WEAPONS[source] || { name: source === 'bomb' ? 'Bomba' : source, id: source, category: 'grenade' }, false, dir || { x: 0, y: 0, z: 1 });
   }
 
   nearestWaypointName(x, z) {
@@ -590,18 +590,36 @@ export class Game {
         const h = t.rayHit(ox, oy, oz, dx, dy, dz, maxT);
         if (h) { maxT = h.t; victim = t; zone = h.zone; }
       }
+      const ammo = AMMO[def.ammo]; let dmgMul = 1, wallbang = null;
+      // munição perfurante: atravessa parede fina/caixa (até 45 cm) e continua com 55% do dano
+      if (!victim && wh && ammo?.wall && wh.t < range - 1) {
+        let exitT = -1;
+        for (let k = 0.08; k <= 0.45; k += 0.06) { const px = wh.x + dx * k, py = wh.y + dy * k, pz = wh.z + dz * k; if (this.world.fits(px, py - 0.02, pz, 0.01, 0.04)) { exitT = k; break; } }
+        if (exitT > 0) {
+          const sx = wh.x + dx * exitT, sy = wh.y + dy * exitT, sz = wh.z + dz * exitT, rest = range - wh.t - exitT;
+          const wh2 = this.world.raycast(sx, sy, sz, dx, dy, dz, rest); let m2 = wh2 ? wh2.t : rest;
+          for (const t of this.actors) { if (t === actor || !t.alive || (t.team === actor.team && !this.cfg.friendlyFire)) continue; const h = t.rayHit(sx, sy, sz, dx, dy, dz, m2); if (h) { m2 = h.t; victim = t; zone = h.zone; } }
+          wallbang = { x: sx, y: sy, z: sz };
+          this.effects.impact(wh, { x: dx, y: dy, z: dz }); this.audio.impact(wh.material, wh);
+          this.effects.impact({ ...wh, x: sx, y: sy, z: sz, nx: dx, ny: dy, nz: dz }, { x: dx, y: dy, z: dz });
+          if (victim) { maxT = wh.t + exitT + m2; dmgMul = 0.55; }
+        }
+      }
       const hx = ox + dx * maxT, hy = oy + dy * maxT, hz = oz + dz * maxT;
       const dir = { x: dx, y: dy, z: dz };
       if (!w.isMelee) {
-        // traçante a partir do cano
+        // traçante a partir do cano (munição traçante/incendiária: todo tiro, mais grosso e colorido)
         const m = this.muzzleWorld(actor);
-        if (Math.random() < (isPlayer ? 0.35 : 0.6)) this.effects.tracer(m.x, m.y, m.z, hx, hy, hz);
+        if (ammo?.tracer) this.effects.tracer(m.x, m.y, m.z, hx, hy, hz, ammo.tracer, 3.2);
+        else if (Math.random() < (isPlayer ? 0.35 : 0.6)) this.effects.tracer(m.x, m.y, m.z, hx, hy, hz);
         // projétil passando perto do jogador
         if (!isPlayer && this.player.alive) this.checkFlyby(ox, oy, oz, dx, dy, dz, maxT);
       }
       if (victim) {
         anyHit = true;
         const res = computeDamage(def, zone, maxT, victim);
+        if (dmgMul !== 1) { res.health = Math.round(res.health * dmgMul); res.armor = Math.round((res.armor || 0) * dmgMul); }
+        if (ammo?.burn) { victim.burnT = ammo.burn; victim.burnBy = actor; }
         const head = zone === 'head';
         const { killed, dealt } = applyDamage(victim, res);
         victim.damageBy.set(actor, (victim.damageBy.get(actor) || 0) + dealt);
@@ -642,6 +660,7 @@ export class Game {
       if (!w.isMelee && !def.silent) { actor.model.kick(); const m = this.muzzleWorld(actor); this.effects.worldFlash(m.x, m.y, m.z, this.aimDir(actor)); }
     }
     if (def.silent) this.emitSound(actor, 7, 'throw');
+    else if (AMMO[def.ammo]?.tracer && !w.isMelee) this.emitSound(actor, 75, 'shot'); // traçante entrega a posição de mais longe
     else if (!w.isMelee) this.emitSound(actor, def.category === 'sniper' ? 80 : 55, 'shot');
     if (w.mag === 0 && !w.isMelee && isPlayer && w.reserve > 0) setTimeout(() => { if (w.mag === 0 && w.startReload()) this.onReload(actor); }, 250);
     return true;
@@ -756,6 +775,7 @@ export class Game {
       if (this.buyOpen) {
         if (!this.canBuyNow()) this.closeBuyMenu();
         for (let n = 1; n <= 9; n++) if (input.pressed.has('Digit' + n)) this.buyMenu.key(n);
+        if (input.pressed.has('Digit0')) this.buyMenu.key(10);
         if (input.pressed.has('Escape')) this.closeBuyMenu();
         this.buyMenuT = (this.buyMenuT || 0) - dt; if (this.buyMenuT <= 0) { this.buyMenuT = 0.5; this.buyMenu.render(); }
       }
@@ -843,6 +863,12 @@ export class Game {
       m.updateProps(dt);
       if (m.arteryT > 0) { m.arteryT -= dt; this.effects.arterySpurt(m.neckWorld(this._tmpA ||= new THREE.Vector3()), b.yaw, m.arteryT, this.time); }
       if (m.gushT > 0) { m.gushT -= dt; this.effects.neckSpurt(m.neckWorld(this._tmpV ||= new THREE.Vector3()), Math.min(1, m.gushT)); }
+    }
+    // alvos pegando fogo (munição incendiária): 6 de dano por segundo, chamas no corpo
+    for (const a of this.actors) if (a.burnT > 0) {
+      if (!a.alive) { a.burnT = 0; continue; }
+      a.burnT -= dt; a.burnAcc = (a.burnAcc || 0) + 6 * dt; this.effects.burning(a.x, a.y, a.z);
+      if (a.burnAcc >= 2) { const d = a.burnAcc; a.burnAcc = 0; this.applyAreaDamage(a.burnBy, a, d, 'inc', null, true); }
     }
     this.grenades.update(dt); this.tknives.update(dt); this.projectiles.update(dt); this.bomb.update(dt);
     if (this.rounds.phase === 'live') this.buyTimeLeft -= dt; else if (this.rounds.phase === 'freeze') this.buyTimeLeft = Math.max(this.buyTimeLeft, 0);

@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## 0.8.0 — 15/12/2026 — Red dot de pistola e tipos de munição
+- **Red Dot de pistola ($150, categoria Miras):** janela inclinada montada no ferrolho (anda junto no tiro), lente e
+  ponto vermelho; mirando com o botão direito a pistola alinha pelo red dot.
+- **Nova categoria "Munição" (tecla 7 na loja):** vale para a arma principal e a pistola, enche a reserva e fica até trocar.
+  - **Traçante ($150):** todo tiro risca vermelho, grosso e comprido — dá para corrigir a mira vendo o risco; em compensação
+    os inimigos escutam/veem sua posição de mais longe.
+  - **Perfurante AP ($450):** +20% de penetração no colete e atravessa paredes finas e caixas (até 45 cm), com 55% do
+    dano do outro lado e marca de tiro nos dois lados.
+  - **Expansiva HP ($300):** +25% de dano em quem está sem colete, pior contra colete.
+  - **Incendiária ($550):** risca laranja e põe fogo no alvo por 3 s (6 de dano por segundo, chamas e fumaça no corpo).
+  - **Comum FMJ ($0)** volta ao padrão; **Munição extra ($100)** continua enchendo a reserva.
+- O tipo de munição aparece ao lado do nome da arma no HUD. Tecla 0 abre a 10ª categoria da loja (Facas).
+
 ## 0.7.0 — 15/12/2026 — Loja de miras
 - **Nova categoria "Miras" na loja (B):** Red Dot T-1 ($200), Holográfica EX-3 ($300, janela larga e anel de 65 MOA),
   Luneta 4x Prisma ($650, retículo em divisa com régua de queda, fibra ótica verde, +12% de precisão extra mirando),

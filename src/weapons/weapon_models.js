@@ -503,12 +503,37 @@ function addLongScope(g, railTop, z) {
   const lr = new THREE.Mesh(new THREE.CircleGeometry(0.019, 24), M.glass); lr.position.set(0, cy, 0.1781); o.add(lr);
   marker(g, 'sight', 0, railTop + cy, z + 0.1);
 }
+// red dot de pistola: janela inclinada sobre o ferrolho (anda junto com o ferrolho)
+function addPistolDot(slide, g, top, z) {
+  const o = new THREE.Group(); o.position.set(0, top, z); slide.add(o);
+  add(o, box(0.024, 0.006, 0.036, M.parkerized), 0, 0.003, 0);
+  add(o, box(0.026, 0.008, 0.012, M.parkerized), 0, 0.009, 0.012);                       // traseira (bateria)
+  for (const sx of [-1, 1]) { const w = add(o, box(0.003, 0.022, 0.006, M.parkerized), sx * 0.0115, 0.016, -0.012); w.rotation.x = 0.25; }
+  const hood = add(o, box(0.026, 0.004, 0.012, M.parkerized), 0, 0.027, -0.014); hood.rotation.x = 0.25;
+  const lens = new THREE.Mesh(new THREE.PlaneGeometry(0.02, 0.018), M.lens); lens.position.set(0, 0.016, -0.012); lens.rotation.x = 0.25; o.add(lens);
+  const dot = new THREE.Mesh(new THREE.CircleGeometry(0.0009, 12), M.reticle); dot.position.set(0, 0.016, -0.008); o.add(dot);
+  marker(g, 'sight', 0, top + 0.016, z);
+}
+
+// prévia da munição: 5 cartuchos de latão com ponta pintada (traçante vermelha, AP preta, expansiva oca)
+export function buildAmmoModel(tipColor) {
+  mats(); const g = new THREE.Group();
+  for (let i = 0; i < 5; i++) {
+    const c = new THREE.Group(); c.position.set((i - 2) * 0.022, 0, 0); g.add(c);
+    c.add(new THREE.Mesh(new THREE.CylinderGeometry(0.0057, 0.006, 0.045, 16), M.brass));
+    add(c, new THREE.Mesh(new THREE.CylinderGeometry(0.0062, 0.0062, 0.003, 16), M.brass), 0, -0.024, 0);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.0045, 0.018, 16), M.copper || (M.copper = new THREE.MeshStandardMaterial({ color: 0xb8733a, metalness: 0.9, roughness: 0.3 }))); tip.position.y = 0.031; c.add(tip);
+    if (tipColor != null) { const p = new THREE.Mesh(new THREE.ConeGeometry(0.0022, 0.008, 12), new THREE.MeshStandardMaterial({ color: tipColor, roughness: 0.5 })); p.position.y = 0.0365; c.add(p); }
+  }
+  return g;
+}
+
 // modelo só da mira (prévia na loja)
 export function buildOpticModel(kind) {
   mats(); const g = new THREE.Group(); const r = new THREE.Group(); g.add(r);
   add(r, box(0.021, 0.004, 0.17, M.parkerized));
   for (let i = 0; i < 14; i++) add(r, box(0.023, 0.0045, 0.0055, M.parkerized), 0, 0.004, -0.08 + i * 0.0123);
-  addOptic(r, kind, 0.0068, 0.02);
+  if (kind === 'pdot') addPistolDot(r, r, 0.002, 0); else addOptic(r, kind, 0.0068, 0.02);
   return g;
 }
 
@@ -550,6 +575,7 @@ function addDetails(g, spec, id, optic) {
   } else if (!hasSight && long && id === 'k47') addIronSights(g, 0.08, -0.66, -0.16);
   else if (!hasSight && long && cat === 'shotgun') addIronSights(g, 0.052, mz + 0.01, -0.05);
   else if (!hasSight && id === 'gl') marker(g, 'sight', 0, 0.128, -0.3);
+  else if (!long && optic === 'pdot') addPistolDot(spec.slide || g, g, new THREE.Box3().setFromObject(spec.slide || g).max.y - 0.003, -0.005);
   else if (!hasSight && !long) { const bb = new THREE.Box3().setFromObject(g); marker(g, 'sight', 0, bb.max.y - 0.001, -0.02); }
 }
 

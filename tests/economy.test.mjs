@@ -12,7 +12,7 @@ const mk = (team = 'atk', money = 800) => { const a = new Actor({ name: 't', tea
 
 test('arsenal: todas as armas do menu existem com preço, dano e som', () => {
   for (const c of BUY_MENU) for (const id of c.items) {
-    if (['vest', 'vestHelmet', 'tknife', 'ammo'].includes(id) || GRENADES[id] || id.startsWith('knife:') || id.startsWith('optic:')) continue;
+    if (['vest', 'vestHelmet', 'tknife', 'ammo'].includes(id) || GRENADES[id] || id.startsWith('knife:') || id.startsWith('optic:') || id.startsWith('ammo')) continue;
     const w = WEAPONS[id]; assert.ok(w, id); assert.ok(w.price > 0 && w.damage > 0 && w.rpm > 0 && (w.sound || w.silent) && w.model, id);
   }
   const cats = new Set(Object.values(WEAPONS).map((w) => w.category));
@@ -122,4 +122,18 @@ test('miras: instala na arma principal, cobra, troca e recusa em sniper', async 
   buy(a, 'optic:scope8'); assert.ok(a.inventory[1].def.scope && a.inventory[1].def.optic === 'scope8');
   buy(a, 'optic:reddot'); assert.ok(!a.inventory[1].def.scope && a.inventory[1].def.optic === 'reddot');
   a.money = 9000; buy(a, 'sniper'); assert.equal(cannotBuy(a, 'optic:holo'), 'Esta arma não aceita');
+});
+
+test('munição: tipos mudam dano/penetração, valem para as duas armas; red dot de pistola', async () => {
+  const { AMMO } = await import('../src/core/config.js');
+  const a = new Actor({ name: 't', team: 'atk' }); a.money = 9000; a.resetForRound(100, 0, true);
+  buy(a, 'k47'); const base = a.inventory[1].def.damage, pen = a.inventory[1].def.armorPen;
+  assert.equal(buy(a, 'ammo:hp').ok, true);
+  assert.equal(a.inventory[1].def.ammo, 'hp'); assert.equal(a.inventory[2].def.ammo, 'hp');
+  assert.ok(Math.abs(a.inventory[1].def.damage - base * AMMO.hp.dmg) < 1e-9 && a.inventory[1].def.armorPen < pen);
+  assert.equal(cannotBuy(a, 'ammo:hp'), 'Já carregada');
+  buy(a, 'ammo:ap'); assert.ok(a.inventory[1].def.armorPen > pen);
+  buy(a, 'optic:holo'); assert.equal(a.inventory[1].def.optic, 'holo'); assert.equal(a.inventory[1].def.ammo, 'ap'); // mira e munição juntas
+  buy(a, 'ammo:fmj'); assert.equal(a.inventory[1].def.damage, base); assert.equal(a.inventory[1].def.optic, 'holo');
+  assert.equal(buy(a, 'optic:pdot').ok, true); assert.equal(a.inventory[2].def.optic, 'pdot'); assert.equal(a.slot, 2);
 });

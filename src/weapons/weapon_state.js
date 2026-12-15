@@ -1,13 +1,20 @@
 // Lógica pura de uma arma (sem render): munição, cadência, recarga, dispersão e recuo.
 // Usada tanto pelo jogador quanto pelos bots — mesmas regras para todos.
 
-import { OPTICS } from '../core/config.js';
+import { OPTICS, AMMO } from '../core/config.js';
 
 // troca a mira da arma: a definição ganha "optic" (e "scope" no caso da luneta 8x); o id continua o mesmo
-export function attachOptic(w, kind) {
+export function attachOptic(w, kind) { w.opticKind = kind; rebuildDef(w); }
+export function loadAmmo(w, kind) { w.ammoKind = kind; rebuildDef(w); }
+function rebuildDef(w) {
   const base = w.baseDef || w.def; w.baseDef = base;
-  const o = OPTICS[kind]; if (!o) { w.def = base; return; }
-  w.def = { ...base, optic: kind, ...(o.scope ? { scope: o.scope, spreadUnscoped: Math.max(base.spreadBase * 3, 0.02) } : {}) };
+  const d = { ...base }, o = OPTICS[w.opticKind], a = AMMO[w.ammoKind];
+  if (o) { d.optic = w.opticKind; if (o.scope) { d.scope = o.scope; d.spreadUnscoped = Math.max(base.spreadBase * 3, 0.02); } }
+  if (a && a.id !== 'fmj') {
+    d.ammo = a.id; d.damage = base.damage * a.dmg;
+    d.armorPen = Math.min(1, (base.armorPen ?? 0.5) * (a.penMul || 1) + (a.penAdd || 0));
+  }
+  w.def = d;
 }
 
 export class WeaponState {

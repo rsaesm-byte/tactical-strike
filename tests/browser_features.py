@@ -143,6 +143,19 @@ with sync_playwright() as p:
           cross: getComputedStyle(document.getElementById('crosshair')).display };
         i.mouse.right = false; g.debugStep(40); out.back = +p.adsT.toFixed(2); return out; }''')
     check('mirar_pela_mira_ADS', ad['ads'] > 0.95 and ad['fovDrop'] > 5 and ad['sight'] and ad['cross'] == 'none' and ad['back'] < 0.05, ad)
+    am = pg.evaluate('''() => { const g = window.__TS, p = g.player, i = g.input, e = g.bots[0]; const live = () => { for (let n = 0; n < 3000 && g.rounds.phase !== 'live'; n++) g.debugStep(1); };
+        live(); g.playerBuy('rifle'); g.playerBuy('ammo:fmj'); i.pressed.add('Digit2'); g.debugStep(60);
+        g.world.add({ minX: -17.2, minY: 0, minZ: -2, maxX: -16.9, maxY: 3, maxZ: 2, material: 'wood', tag: 'teste' });
+        const setup = () => { live(); p.x = -20; p.z = 0; p.y = 0; p.yaw = -Math.PI / 2; p.pitch = Math.atan2(1.3 - p.eyeY, 6); e.alive = true; e.health = 100; e.armor = 0; e.helmet = false; e.x = -14; e.z = 0; e.y = 0; e.model.reset(); p.weapon.shotsFired = 0; p.weapon.cooldown = 0; g.debugStep(3); };
+        const shoot = () => { const h0 = e.health; p.weapon.shotsFired = 0; g.fireWeapon(p, true); g.debugStep(1); return h0 - e.health; };
+        setup(); const fmj = shoot();
+        live(); g.playerBuy('ammo:ap'); setup(); const ap = shoot();
+        live(); g.playerBuy('ammo:tracer'); setup(); g.world.boxes = g.world.boxes.filter((b) => b.tag !== 'teste'); g.world.grid.forEach((v, k) => g.world.grid.set(k, v.filter((b) => b.tag !== 'teste')));
+        const tr0 = g.effects.tracers.filter((t) => t.active).length; g.fireWeapon(p, true); const tracerOn = g.effects.tracers.some((t) => t.active && t.m.material.color.getHex() === 0xff4a1e);
+        live(); g.playerBuy('ammo:inc'); setup(); e.health = 100; const hitInc = shoot(); const hAfter = e.health; g.debugStep(60); const burned = hAfter - e.health;
+        return { fmj, ap, tracerOn, hitInc, burned, name: document.getElementById('weapon-name').textContent }; }''')
+    check('municao_perfurante_atravessa_parede', am['fmj'] == 0 and am['ap'] > 0, am)
+    check('municao_tracante_e_incendiaria', am['tracerOn'] and am['hitInc'] > 0 and am['burned'] > 0, am)
     pg.evaluate('window.__TS.render(true)'); pg.screenshot(path=f'{OUT}/f_specials.png')
     check('teclas_1pistola_2principal_3faca_5arremesso', nw['k1'] == 'pistol' and nw['k2'] == 'k47' and nw['k3'] == 'knife' and nw['k5'] == 'tknife', nw)
     check('faca_escolhivel_karambit', nw['skin'] == 'karambit', nw['skin'])
