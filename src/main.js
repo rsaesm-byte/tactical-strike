@@ -1,0 +1,109 @@
+// Ponto de entrada: monta os serviços, menus, controles de toque e o fluxo menu -> partida -> pausa -> fim.
+import { SettingsManager, StatisticsManager } from './settings/settings.js';
+import { AudioManager } from './audio/audio.js';
+import { Input } from './player/input.js';
+import { Hud } from './ui/hud.js';
+import { Menu } from './ui/menu.js';
+import { Game } from './core/game.js';
+
+const $ = (id) => document.getElementById(id);
+const store = (() => { try { localStorage.setItem('__t', '1'); localStorage.removeItem('__t'); return localStorage; } catch { return null; } })();
+const settings = new SettingsManager(store);
+const stats = new StatisticsManager(store);
+const audio = new AudioManager();
+const canvas = $('game');
+const input = new Input(canvas, settings.data.bindings);
+const hud = new Hud();
+const game = new Game({ canvas, settings, stats, audio, input, hud });
+window.__TS = game; // usado pelos testes automatizados
+
+if (input.isTouch) document.body.classList.add('touch');
+
+// áudio só pode iniciar após gesto do usuário
+const unlockAudio = () => { audio.init(settings.data); audio.resume(); };
+addEventListener('pointerdown', unlockAudio); addEventListener('keydown', unlockAudio); addEventListener('touchstart', unlockAudio);
+
+let returnToPause = false;
+const menu = new Menu({
+  settings, stats, audio,
+  onStart: (cfg) => startMatch(cfg),
+  onSettingsChange: (key) => {
+    if (key === 'bindings' || key === 'all') input.bindings = { ...input.bindings, ...settings.data.bindings };
+    game.applyGraphics();
+  },
+});
+
+function startMatch(cfg) {
+  menu.show(false); $('match-end').classList.remove('show'); $('pause').classList.remove('show');
+  document.body.classList.add('playing');
+  input.enabled = true;
+  $('touch').classList.toggle('hidden', !input.isTouch);
+  game.startMatch(cfg);
+  if (!input.isTouch) input.requestLock();
+  else tryFullscreen();
+}
+
+function toMenu() {
+  game.running = false; game.paused = false; game.menuMode = true; input.enabled = false;
+  hud.show(false); $('touch').classList.add('hidden'); $('pause').classList.remove('show'); $('match-end').classList.remove('show');
+  document.body.classList.remove('playing');
+  if (document.pointerLockElement) document.exitPointerLock();
+  menu.show(true);
+}
+
+let pausedAt = 0;
+function pause(v) {
+  if (!game.running) return;
+  if (!v && performance.now() - pausedAt < 350) return; // ESC libera o lock e dispara keydown: evita alternar duas vezes
+  if (v) pausedAt = performance.now();
+  game.paused = v; $('pause').classList.toggle('show', v);
+  if (v && document.pointerLockElement) document.exitPointerLock();
+  if (!v && !input.isTouch) input.requestLock();
+}
+
+game.onMatchEnd = (r) => { input.enabled = false; hud.show(false); $('touch').classList.add('hidden'); if (document.pointerLockElement) document.exitPointerLock(); menu.showMatchEnd(r); };
+
+// perder o pointer lock durante a partida (ESC do navegador) = pausa
+input.onLockChange = (locked) => { if (!locked && game.running && !game.paused && !input.dragLook) pause(true); };
+addEventListener('keydown', (e) => { if (e.code === 'Escape' && game.running && (input.dragLook || !document.pointerLockElement)) pause(!game.paused); });
+addEventListener('visibilitychange', () => { if (document.hidden && game.running) pause(true); });
+
+$('btn-resume').addEventListener('click', () => pause(false));
+$('btn-quit').addEventListener('click', toMenu);
+$('btn-pause-settings').addEventListener('click', () => { $('pause').classList.remove('show'); returnToPause = true; menu.show(true); menu.open('settings'); addBackButton(); });
+$('btn-again').addEventListener('click', () => startMatch(settings.data.lastMatch));
+$('btn-end-menu').addEventListener('click', toMenu);
+document.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => game.buyPrimary(b.dataset.buy)));
+
+// botão "voltar ao jogo" quando as configurações são abertas pela pausa
+function addBackButton() {
+  let b = $('btn-back-game');
+  if (!b) { b = document.createElement('button'); b.id = 'btn-back-game'; b.className = 'primary'; b.textContent = 'Voltar ao jogo'; $('panel-settings').appendChild(b);
+    b.addEventListener('click', () => { menu.show(false); b.remove(); returnToPause = false; pause(false); }); }
+}
+
+// controles de toque
+input.bindTouchUI($('touch'), {
+  jump: () => { game.player && (game.player.touchJump = true); },
+  crouch: () => { game.player && (game.player.touchCrouch = !game.player.touchCrouch); },
+  reload: () => { game.touchReload = true; },
+  scope: () => { game.touchScope = true; },
+  switch: () => { game.touchSwitch = true; },
+  buy: () => { game.touchBuy = true; },
+  score: () => { game.touchScore = !game.touchScore; },
+  pause: () => pause(true),
+});
+
+function tryFullscreen() { const el = document.documentElement; try { (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el).catch?.(() => {}); screen.orientation?.lock?.('landscape').catch(() => {}); } catch { /* opcional */ } }
+
+// carregamento
+(async () => {
+  try {
+    await game.init((p, text) => { $('load-fill').style.width = (p * 100) + '%'; $('load-text').textContent = text; });
+    $('loading').classList.remove('show');
+    menu.show(true);
+  } catch (err) {
+    console.error(err);
+    $('load-text').textContent = 'Erro ao iniciar: ' + err.message + ' — verifique se o navegador suporta WebGL.';
+  }
+})();

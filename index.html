@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0c0e10">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>TACTICAL STRIKE</title>
+<meta name="claude:search" content="Jogo de tiro em primeira pessoa tático em 3D jogado no navegador contra bots com inteligência artificial. O jogador escolhe lado, dificuldade e arma e disputa rounds de eliminação num complexo urbano desértico. Visual militar realista com menus escuros, HUD com placar, minimapa e munição, e controles de toque no celular. Estilo de FPS competitivo de equipes.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 fill=%22%230c0e10%22/%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%229%22 fill=%22none%22 stroke=%22%23e0a63a%22 stroke-width=%223%22/%3E%3Cpath d=%22M16 2v9M16 21v9M2 16h9M21 16h9%22 stroke=%22%23e0a63a%22 stroke-width=%222%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- Carregamento -->
+<div id="loading" class="screen show">
+  <div class="logo"><span>TACTICAL</span> STRIKE</div>
+  <div class="load-bar"><div id="load-fill"></div></div>
+  <div id="load-text">Preparando…</div>
+</div>
+
+<!-- Menu principal -->
+<div id="menu" class="screen">
+  <div class="menu-bg"></div>
+  <div class="menu-left">
+    <div class="logo small"><span>TACTICAL</span> STRIKE</div>
+    <div class="tag">FPS tático offline · v0.1 vertical slice</div>
+    <nav id="menu-nav">
+      <button data-panel="play" class="primary">Jogar</button>
+      <button data-panel="settings">Configurações</button>
+      <button data-panel="stats">Estatísticas</button>
+      <button data-panel="controls">Controles</button>
+      <button data-panel="credits">Créditos</button>
+    </nav>
+    <div class="profile" id="profile-line"></div>
+  </div>
+  <div class="menu-right">
+    <section class="panel" id="panel-play">
+      <h2>Partida clássica · Eliminação</h2>
+      <p class="muted">Mapa: <b>Desert Compound</b> · rounds de eliminação contra bots</p>
+      <div class="grid2">
+        <label>Seu lado<select id="m-team"><option value="atk">Atacantes (oeste)</option><option value="def">Defensores (leste)</option></select></label>
+        <label>Arma principal inicial<select id="m-primary"><option value="rifle">AR-7 Vanguard (fuzil)</option><option value="sniper">LR-50 Longbow (sniper)</option></select></label>
+        <label>Aliados (bots)<input id="m-allies" type="range" min="0" max="6" value="4"><output></output></label>
+        <label>Adversários<input id="m-enemies" type="range" min="1" max="7" value="5"><output></output></label>
+        <label>Dificuldade dos adversários<select id="m-diff-enemy"></select></label>
+        <label>Dificuldade dos aliados<select id="m-diff-ally"></select></label>
+        <label>Rounds para vencer<select id="m-rounds"><option>3</option><option selected>5</option><option>8</option><option>13</option></select></label>
+        <label>Tempo do round<select id="m-time"><option value="75">1:15</option><option value="115" selected>1:55</option><option value="150">2:30</option></select></label>
+        <label class="check"><input id="m-mixed" type="checkbox"> Dificuldades variadas entre bots (±1 nível)</label>
+        <label class="check"><input id="m-ff" type="checkbox"> Fogo amigo</label>
+      </div>
+      <button id="btn-start" class="primary big">Iniciar partida</button>
+    </section>
+
+    <section class="panel" id="panel-settings">
+      <h2>Configurações</h2>
+      <div class="tabs"><button data-tab="s-game" class="on">Jogo</button><button data-tab="s-video">Vídeo</button><button data-tab="s-audio">Áudio</button><button data-tab="s-cross">Mira</button><button data-tab="s-keys">Teclas</button></div>
+      <div class="tab show" id="s-game">
+        <label>Sensibilidade do mouse<input data-set="sensitivity" type="range" min="0.2" max="4" step="0.05"><output></output></label>
+        <label>Sensibilidade do toque<input data-set="touchSensitivity" type="range" min="0.3" max="3" step="0.05"><output></output></label>
+        <label>Campo de visão (FOV)<input data-set="fov" type="range" min="60" max="100" step="1"><output></output></label>
+        <label class="check"><input data-set="invertY" type="checkbox"> Inverter eixo Y</label>
+        <label class="check"><input data-set="headBob" type="checkbox"> Balanço da câmera ao andar</label>
+        <label class="check"><input data-set="cameraShake" type="checkbox"> Tremor de câmera</label>
+        <label class="check"><input data-set="showFps" type="checkbox"> Mostrar FPS</label>
+      </div>
+      <div class="tab" id="s-video">
+        <label>Qualidade gráfica<select data-set="graphics"><option value="muito_baixo">Muito baixo</option><option value="baixo">Baixo</option><option value="medio">Médio</option><option value="alto">Alto</option><option value="ultra">Ultra</option></select></label>
+        <label>Intensidade de sangue<select data-set="blood"><option value="desativado">Desativado</option><option value="baixo">Baixo</option><option value="medio">Médio</option><option value="alto">Alto</option></select></label>
+        <p class="muted">A qualidade ajusta resolução interna, sombras, partículas, poeira e limite de marcas. Aplica na hora.</p>
+      </div>
+      <div class="tab" id="s-audio">
+        <label>Volume geral<input data-set="volMaster" type="range" min="0" max="1" step="0.05"><output></output></label>
+        <label>Armas e efeitos<input data-set="volWeapons" type="range" min="0" max="1" step="0.05"><output></output></label>
+        <label>Ambiente<input data-set="volAmbient" type="range" min="0" max="1" step="0.05"><output></output></label>
+        <label>Interface<input data-set="volUi" type="range" min="0" max="1" step="0.05"><output></output></label>
+      </div>
+      <div class="tab" id="s-cross">
+        <div class="cross-edit">
+          <div>
+            <label>Cor<input data-set="crosshair.color" type="color"></label>
+            <label>Tamanho<input data-set="crosshair.size" type="range" min="2" max="20" step="1"><output></output></label>
+            <label>Espaçamento<input data-set="crosshair.gap" type="range" min="0" max="16" step="1"><output></output></label>
+            <label>Espessura<input data-set="crosshair.thickness" type="range" min="1" max="6" step="1"><output></output></label>
+            <label class="check"><input data-set="crosshair.dot" type="checkbox"> Ponto central</label>
+            <label class="check"><input data-set="crosshair.outline" type="checkbox"> Contorno</label>
+            <label class="check"><input data-set="crosshair.dynamic" type="checkbox"> Mira dinâmica (mostra dispersão)</label>
+          </div>
+          <div class="cross-preview"><canvas id="cross-preview" width="160" height="160"></canvas></div>
+        </div>
+      </div>
+      <div class="tab" id="s-keys"><div id="keys-list"></div><p class="muted">Clique numa ação e pressione a nova tecla. ESC cancela.</p></div>
+      <button id="btn-reset-settings">Restaurar padrões</button>
+    </section>
+
+    <section class="panel" id="panel-stats">
+      <h2>Estatísticas</h2>
+      <div id="stats-cards" class="cards"></div>
+      <h3>Últimas partidas (eliminações)</h3>
+      <canvas id="stats-chart" width="560" height="140"></canvas>
+      <h3>Armas</h3>
+      <table id="stats-weapons"></table>
+      <button id="btn-reset-stats">Zerar estatísticas</button>
+    </section>
+
+    <section class="panel" id="panel-controls">
+      <h2>Controles</h2>
+      <div class="grid2 keys-info">
+        <div><b>WASD</b> mover</div><div><b>Mouse</b> mirar</div><div><b>Botão esq.</b> atirar</div><div><b>Botão dir.</b> luneta (sniper)</div>
+        <div><b>Shift</b> andar em silêncio</div><div><b>Ctrl</b> agachar</div><div><b>Espaço</b> pular</div><div><b>R</b> recarregar</div>
+        <div><b>1 / 2 / 3</b> primária / pistola / faca</div><div><b>Q</b> última arma</div><div><b>Scroll</b> trocar arma</div><div><b>F</b> inspecionar</div>
+        <div><b>B</b> escolher arma (no início do round)</div><div><b>TAB</b> placar</div><div><b>ESC</b> pausar</div><div><b>Clique</b> trocar de aliado (espectador)</div>
+      </div>
+      <p class="muted">No celular: analógico à esquerda, arraste o lado direito para mirar, botões na tela. Gire o celular na horizontal.</p>
+    </section>
+
+    <section class="panel" id="panel-credits">
+      <h2>Créditos</h2>
+      <p>TACTICAL STRIKE — projeto original. Direção: Rick (Ricardo Saes). Desenvolvimento: Claude (Anthropic).</p>
+      <p>Motor de renderização: <b>three.js</b> (licença MIT). Todas as texturas, modelos e sons são gerados por código neste projeto — nenhum asset extraído de jogos comerciais.</p>
+      <p class="muted">Inspirado na sensação de FPS táticos competitivos, sem copiar códigos, mapas, modelos, sons ou interfaces.</p>
+    </section>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div id="crosshair"><canvas id="cross-canvas" width="120" height="120"></canvas></div>
+  <div id="hitmarker"></div>
+  <div id="scope"><div class="scope-ring"></div></div>
+  <div id="flash-overlay"></div>
+  <div id="damage-vignette"></div>
+  <div id="dmg-dirs"></div>
+  <div id="top-bar">
+    <div class="team-score atk"><span id="score-atk">0</span><small id="alive-atk"></small></div>
+    <div class="round-box"><div id="round-timer">1:55</div><div id="round-label">ROUND 1</div></div>
+    <div class="team-score def"><small id="alive-def"></small><span id="score-def">0</span></div>
+  </div>
+  <canvas id="minimap" width="200" height="130"></canvas>
+  <div id="killfeed"></div>
+  <div id="center-msg"></div>
+  <div id="sub-msg"></div>
+  <div id="bottom-left"><div class="hp"><i>✚</i><span id="hp">100</span></div><div class="ar"><i>⛨</i><span id="armor">100</span></div></div>
+  <div id="bottom-right"><div id="weapon-name"></div><div class="ammo"><span id="ammo-mag">30</span><small>/ <span id="ammo-res">90</span></small></div><div id="inv-slots"></div></div>
+  <div id="reload-bar"><div></div></div>
+  <div id="fps"></div>
+  <div id="spectate"></div>
+  <div id="buy-menu">
+    <h3>Escolha sua arma principal</h3>
+    <div class="buy-items">
+      <button data-buy="rifle"><b>1</b> AR-7 Vanguard<small>Fuzil automático · 30/90</small><span class="bars" data-w="rifle"></span></button>
+      <button data-buy="sniper"><b>2</b> LR-50 Longbow<small>Rifle de precisão · luneta</small><span class="bars" data-w="sniper"></span></button>
+    </div>
+    <p class="muted">Disponível só no início do round. Economia completa chega na Fase 05.</p>
+  </div>
+  <div id="scoreboard"></div>
+</div>
+
+<!-- Pausa / Fim -->
+<div id="pause" class="overlay"><div class="box"><h2>Pausado</h2>
+  <button id="btn-resume" class="primary">Continuar</button><button id="btn-pause-settings">Configurações</button><button id="btn-quit">Sair para o menu</button></div></div>
+<div id="match-end" class="overlay"><div class="box wide"><h2 id="end-title"></h2><div id="end-score"></div><div id="end-board"></div>
+  <button id="btn-again" class="primary">Jogar de novo</button><button id="btn-end-menu">Menu principal</button></div></div>
+<div id="rotate-hint">Gire o celular na horizontal para jogar</div>
+
+<!-- Controles de toque -->
+<div id="touch" class="hidden">
+  <div id="t-look" data-look="1"></div>
+  <div id="t-stick"><div id="t-knob"></div></div>
+  <button data-act="fire" class="t-btn t-fire">●</button>
+  <button data-act="scope" class="t-btn t-scope">◎</button>
+  <button data-act="jump" class="t-btn t-jump">⤒</button>
+  <button data-act="crouch" class="t-btn t-crouch">⤓</button>
+  <button data-act="reload" class="t-btn t-reload">R</button>
+  <button data-act="switch" class="t-btn t-switch">⇄</button>
+  <button data-act="buy" class="t-btn t-buy">B</button>
+  <button data-act="score" class="t-btn t-score">☰</button>
+  <button data-act="pause" class="t-btn t-pause">❚❚</button>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

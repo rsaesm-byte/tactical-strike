@@ -1,0 +1,176 @@
+// Jogador local: controlador FPS (aceleração, agachar, pular, caminhar silencioso), câmera
+// (head bob, recuo, tremor), viewmodel (sway, bob, recarga, inspeção, troca) e mira telescópica.
+import * as THREE from 'three';
+import { Actor } from '../combat/actor.js';
+import { PLAYER } from '../core/config.js';
+import { buildWeaponModel, buildArms } from '../weapons/weapon_models.js';
+
+export class Player extends Actor {
+  constructor({ name, team, camera, viewScene }) {
+    super({ name, team, isBot: false });
+    this.camera = camera; this.viewScene = viewScene;
+    this.viewRoot = new THREE.Group(); viewScene.add(this.viewRoot);
+    this.models = {};
+    this.bobT = 0; this.bobAmt = 0; this.landKick = 0; this.recoilPitch = 0; this.recoilYaw = 0; this.punch = 0;
+    this.swayX = 0; this.swayY = 0; this.shake = 0; this.inspectT = 0; this.scoped = false; this.scopeT = 0;
+    this.stepAcc = 0; this.wasOnGround = true; this.fallSpeed = 0; this.prevFireHeld = false;
+    this.flashT = 0;
+  }
+
+  ensureModel(id) {
+    if (this.models[id]) return this.models[id];
+    const w = buildWeaponModel(id), arms = buildArms(id);
+    const g = new THREE.Group(); g.add(w.group, arms);
+    g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
+    // clarão do cano (sprite + luz)
+    const flash = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xffd9a0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    flash.scale.setScalar(id === 'sniper' ? 0.22 : 0.16); flash.visible = false; w.muzzle.add(flash);
+    const light = new THREE.PointLight(0xffb060, 0, 4, 2); w.muzzle.add(light);
+    this.models[id] = { root: g, ...w, flash, light };
+    g.visible = false; this.viewRoot.add(g);
+    return this.models[id];
+  }
+
+  setFlashTexture(tex) { this.flashTex = tex; for (const m of Object.values(this.models)) { m.flash.material.map = tex; m.flash.material.needsUpdate = true; } }
+
+  showWeapon() {
+    for (const m of Object.values(this.models)) m.root.visible = false;
+    const m = this.ensureModel(this.weapon.def.id);
+    if (this.flashTex && !m.flash.material.map) { m.flash.material.map = this.flashTex; m.flash.material.needsUpdate = true; }
+    m.root.visible = true; this.inspectT = 0; this.scoped = false;
+  }
+
+  // ---------- Movimento ----------
+  updateMovement(dt, input, game, settings) {
+    const a = input.axes();
+    const wantCrouch = input.is('crouch') || this.touchCrouch;
+    if (wantCrouch) this.crouching = true;
+    else if (this.crouching && game.world.fits(this.x, this.y, this.z, this.radius, PLAYER.height)) this.crouching = false;
+    const targetH = this.crouching ? PLAYER.crouchHeight : PLAYER.height;
+    this.height += (targetH - this.height) * Math.min(1, dt * 12);
+
+    const quiet = input.is('walk');
+    const w = this.weapon.def;
+    let speed = (this.crouching ? PLAYER.crouchSpeed : quiet ? PLAYER.quietSpeed : PLAYER.walkSpeed) * w.moveSpeed;
+    if (this.scoped && w.scope) speed *= w.scope.moveMult;
+    const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
+    const tvx = (fx * a.y + rx * a.x) * speed, tvz = (fz * a.y + rz * a.x) * speed;
+    const accel = this.onGround ? (a.x || a.y ? PLAYER.accelGround : PLAYER.decelGround) : PLAYER.accelAir;
+    const dvx = tvx - this.vx, dvz = tvz - this.vz, dl = Math.hypot(dvx, dvz), step = accel * dt;
+    if (this.onGround || a.x || a.y) {
+      if (dl <= step) { this.vx = tvx; this.vz = tvz; } else { this.vx += dvx / dl * step; this.vz += dvz / dl * step; }
+    }
+    if ((input.was('jump') || this.touchJump) && this.onGround) { this.vy = PLAYER.jumpVelocity; game.audio.footstep(game.groundMaterialAt(this), null, true, 1.2); }
+    this.touchJump = false;
+    this.vy -= PLAYER.gravity * dt;
+    const preVy = this.vy;
+    game.world.moveBody(this, dt, PLAYER.stepHeight);
+
+    // aterrissagem
+    if (this.onGround && !this.wasOnGround && preVy < -3) {
+      this.landKick = Math.min(1, -preVy / 9); game.audio.land(game.groundMaterialAt(this));
+      if (-preVy > 4) game.emitSound(this, 14, 'land');
+    }
+    this.wasOnGround = this.onGround;
+
+    // passos (silenciosos ao caminhar com Shift ou agachado)
+    const hs = Math.hypot(this.vx, this.vz);
+    if (this.onGround && hs > 0.5) {
+      this.stepAcc += hs * dt;
+      const stride = quiet || this.crouching ? 1.1 : 1.75;
+      if (this.stepAcc > stride) {
+        this.stepAcc = 0;
+        const loud = !(quiet || this.crouching);
+        if (loud) { game.audio.footstep(game.groundMaterialAt(this), null, true); game.emitSound(this, 16, 'step'); }
+      }
+    }
+    // head bob
+    const moveAmt = this.onGround ? Math.min(1, hs / PLAYER.walkSpeed) : 0;
+    this.bobAmt += (moveAmt - this.bobAmt) * Math.min(1, dt * 8);
+    this.bobT += dt * hs * 1.8;
+  }
+
+  // ---------- Câmera e olhar ----------
+  updateLook(dt, input, settings) {
+    const base = 0.0022 * settings.sensitivity * (this.scoped ? this.weapon.def.scope.fov / settings.fov : 1);
+    this.yaw -= input.mouse.dx * base;
+    this.pitch -= input.mouse.dy * base * (settings.invertY ? -1 : 1);
+    const tb = 0.0045 * settings.touchSensitivity * (this.scoped ? 0.3 : 1);
+    this.yaw -= input.touch.lookDx * tb; this.pitch -= input.touch.lookDy * tb;
+    this.pitch = Math.max(-1.5, Math.min(1.5, this.pitch));
+  }
+
+  applyRecoil(kick) {
+    this.recoilPitch += kick.pitch; this.recoilYaw += kick.yaw; this.punch = 1;
+  }
+
+  updateCamera(dt, settings, time) {
+    // recuo: parte vai para a mira real (pitch) e parte é visual e se recupera
+    const rec = this.weapon.def.recoil?.recover ?? 6;
+    const take = Math.min(1, dt * 20);
+    const dp = this.recoilPitch * take, dy = this.recoilYaw * take;
+    this.pitch += dp * 0.55; this.yaw += dy * 0.55; this.recoilPitch -= dp; this.recoilYaw -= dy;
+    this.visualKick = (this.visualKick || 0) + dp * 0.45; this.visualKick *= Math.exp(-dt * rec);
+    this.punch *= Math.exp(-dt * 14);
+    this.landKick *= Math.exp(-dt * 7);
+    this.shake *= Math.exp(-dt * 6);
+
+    const cam = this.camera;
+    const bob = settings.headBob ? this.bobAmt : 0;
+    const by = Math.abs(Math.sin(this.bobT * 0.5 * Math.PI)) * 0.045 * bob;
+    const bx = Math.sin(this.bobT * 0.5 * Math.PI) * 0.025 * bob;
+    cam.position.set(this.x + Math.cos(this.yaw) * bx, this.y + this.height - PLAYER.eyeOffset + by - this.landKick * 0.12, this.z - Math.sin(this.yaw) * bx);
+    const sh = settings.cameraShake ? this.shake : 0;
+    cam.rotation.order = 'YXZ';
+    cam.rotation.y = this.yaw + (Math.random() - 0.5) * sh * 0.02;
+    cam.rotation.x = this.pitch + this.visualKick + (Math.random() - 0.5) * sh * 0.02;
+    cam.rotation.z = bx * 0.15;
+    // FOV com mira telescópica
+    this.scopeT += ((this.scoped ? 1 : 0) - this.scopeT) * Math.min(1, dt * 14);
+    const targetFov = this.scoped && this.weapon.def.scope ? this.weapon.def.scope.fov : settings.fov;
+    if (Math.abs(cam.fov - targetFov) > 0.05) { cam.fov += (targetFov - cam.fov) * Math.min(1, dt * 16); cam.updateProjectionMatrix(); }
+  }
+
+  // ---------- Viewmodel ----------
+  updateViewmodel(dt, input, time) {
+    const m = this.models[this.weapon.def.id]; if (!m) return;
+    const w = this.weapon, def = w.def;
+    // sway (atraso da arma em relação ao mouse)
+    const mdx = input.mouse.dx + input.touch.lookDx * 2, mdy = input.mouse.dy + input.touch.lookDy * 2;
+    this.swayX += (-mdx * 0.0006 - this.swayX) * Math.min(1, dt * 10); this.swayY += (mdy * 0.0006 - this.swayY) * Math.min(1, dt * 10);
+    this.swayX = Math.max(-0.05, Math.min(0.05, this.swayX)); this.swayY = Math.max(-0.05, Math.min(0.05, this.swayY));
+    const bob = this.bobAmt, bt = this.bobT * 0.5 * Math.PI;
+    const r = m.root;
+    const base = { rifle: [0.15, -0.185, -0.5], sniper: [0.15, -0.19, -0.56], pistol: [0.12, -0.15, -0.42], knife: [0.2, -0.2, -0.3] }[def.id];
+    let px = base[0] + this.swayX + Math.sin(bt) * 0.012 * bob, py = base[1] + this.swayY - Math.abs(Math.cos(bt)) * 0.012 * bob - this.landKick * 0.05;
+    let pz = base[2] + this.punch * (def.id === 'sniper' ? 0.08 : 0.04);
+    let rx = this.punch * (def.id === 'pistol' ? 0.25 : 0.06), ry = 0.045, rz = 0;
+    if (def.id === 'knife') { px = 0.2 + this.swayX; py = -0.2 + this.swayY; pz = -0.3; ry = 0.4; rx = -0.2;
+      const swing = Math.max(0, 1 - w.sinceShot / 0.35); if (swing > 0) { ry += Math.sin(swing * Math.PI) * -1.2; px -= Math.sin(swing * Math.PI) * 0.15; pz -= Math.sin(swing * Math.PI) * 0.12; } }
+    if (this.crouching) { px -= 0.01; py += 0.008; rz += 0.04; }
+    // agachado/movimento: inclinação suave
+    rz += -this.swayX * 1.5 + Math.sin(bt) * 0.01 * bob;
+    // equipar
+    if (w.equipping > 0) { const k = w.equipping / def.equipTime; py -= k * 0.3; rx -= k * 0.6; }
+    // recarga: arma inclina, carregador sai e volta
+    if (w.reloading > 0) {
+      const k = 1 - w.reloading / def.reloadTime, s = Math.sin(Math.min(1, k * 1.15) * Math.PI);
+      rz += s * 0.5; rx += s * 0.25; py -= s * 0.06;
+      if (m.mag) { m.mag.position.y = (m.magY ??= m.mag.position.y) - (k > 0.15 && k < 0.6 ? Math.min(0.25, (k - 0.15) * 2) : 0); m.mag.visible = !(k > 0.35 && k < 0.55); }
+    } else if (m.mag && m.magY !== undefined) { m.mag.position.y = m.magY; m.mag.visible = true; }
+    // ferrolho da pistola
+    if (m.slide) m.slide.position.z = -0.06 + Math.max(0, 1 - w.sinceShot * 18) * 0.03 + (w.mag === 0 && def.id === 'pistol' ? 0.03 : 0);
+    // inspeção
+    if (this.inspectT > 0) {
+      this.inspectT = Math.max(0, this.inspectT - dt);
+      const k = 1 - this.inspectT / 2.6, s = Math.sin(k * Math.PI);
+      ry += s * 0.9 * Math.sin(k * Math.PI * 2 + 0.5); rz += s * 0.7; px -= s * 0.05; py += s * 0.03;
+    }
+    // mira telescópica: esconde a arma
+    r.visible = this.scopeT < 0.7;
+    r.position.set(px, py, pz); r.rotation.set(rx, ry, rz);
+    // clarão
+    if (this.flashT > 0) { this.flashT -= dt; m.flash.visible = true; m.flash.material.rotation = Math.random() * 6; m.light.intensity = 3; }
+    else { m.flash.visible = false; m.light.intensity = 0; }
+  }
+}
