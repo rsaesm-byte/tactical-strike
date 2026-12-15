@@ -1,6 +1,6 @@
 // MapManager (render): constrói a cena visual a partir da definição de dados do mapa.
 import * as THREE from 'three';
-import { mergeGeometries } from '../../vendor/BufferGeometryUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getMaterialTextures, TEXTURE_SCALE } from './textures.js';
 
 // BoxGeometry com UVs em metros (textura não estica)
