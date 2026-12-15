@@ -360,6 +360,51 @@ export class Game {
     return true;
   }
 
+  // ---------- Execução pelas costas com a faca ----------
+  // Chegando por trás (até 1,6 m, dentro de 70° das costas) o ataque de faca vira execução:
+  // agarra, inclina a cabeça para trás, corta o pescoço e a artéria jorra em pulsos.
+  backstabTarget(p) {
+    for (const b of this.bots) {
+      if (!b.alive || b.heldBy || (b.team === p.team && !this.cfg.friendlyFire)) continue;
+      const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz); if (d > 1.6 || Math.abs(p.y - b.y) > 0.6) continue;
+      const fx = -Math.sin(b.yaw), fz = -Math.cos(b.yaw);              // para onde o bot olha
+      if ((dx * fx + dz * fz) / d > -Math.cos(70 * Math.PI / 180)) continue; // precisa estar atrás dele
+      const ax = -Math.sin(p.yaw), az = -Math.cos(p.yaw);              // e o jogador olhando para ele
+      if ((-dx * ax - dz * az) / d < 0.5) continue;
+      if (!this.world.lineOfSight(p.x, p.eyeY, p.z, b.x, b.eyeY, b.z)) continue;
+      return b;
+    }
+    return null;
+  }
+
+  startTakedown(p, v) {
+    v.heldBy = p; v.vx = v.vz = 0; p.scoped = false;
+    this.takedown = { v, t: 0, cut: false, sx: p.x, sz: p.z, syaw: p.yaw, spitch: p.pitch };
+    this.audio.knifeSwing?.(null, true);
+  }
+
+  updateTakedown(dt) {
+    const T = this.takedown, p = this.player, v = T.v; T.t += dt;
+    const k = Math.min(1, T.t / 0.3), e = k * k * (3 - 2 * k);
+    // jogador encaixa atrás da vítima, olhando para o pescoço
+    const bx = v.x + Math.sin(v.yaw) * 0.5, bz = v.z + Math.cos(v.yaw) * 0.5;
+    p.x = T.sx + (bx - T.sx) * e; p.z = T.sz + (bz - T.sz) * e; p.vx = p.vz = 0;
+    let dy = v.yaw - T.syaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    p.yaw = T.syaw + dy * e; p.pitch = T.spitch + (-0.35 - T.spitch) * e;
+    // corte: a faca atravessa o pescoço
+    if (!T.cut && T.t >= 0.55) {
+      T.cut = true; p.weapon.sinceShot = 0; p.shake += 0.4;
+      const n = v.model.neckWorld(new THREE.Vector3()), side = { x: Math.cos(v.yaw), y: 0.1, z: -Math.sin(v.yaw) };
+      this.audio.impact('flesh', n); this.audio.hitConfirm(false);
+      this.effects.bloodHit(n.x, n.y, n.z, side, this.world, true);
+      v.model.arteryT = 3.2; v.model.cutThroat = true;
+      v.health = 0; v.alive = false;
+      this.handleKill(v, p, { ...p.weapon.def, name: 'Execução' }, false, { x: -Math.sin(v.yaw), y: 0, z: -Math.cos(v.yaw) });
+      this.hud.message('', 'EXECUÇÃO!', 1.4);
+    }
+    if (T.t >= 1.15) { v.heldBy = null; this.takedown = null; }
+  }
+
   // headshot fatal: com sangue ligado a cabeça explode; sem sangue só o capacete voa
   blowHead(victim, pos, dir) {
     if (this.effects.blood > 0) { victim.model.explodeHead(dir.x, dir.z); this.effects.headGib(pos.x, pos.y, pos.z, dir, this.world); this.audio.impact('flesh', pos); }
@@ -678,7 +723,8 @@ export class Game {
     // --- jogador ---
     if (p.alive) {
       p.updateLook(dt, input, s);
-      if (!frozen && !p.planting) p.updateMovement(dt, input, this, s); else { p.vx = p.vz = 0; p.vy -= 16 * dt; this.world.moveBody(p, dt); }
+      if (this.takedown) this.updateTakedown(dt);
+      else if (!frozen && !p.planting) p.updateMovement(dt, input, this, s); else { p.vx = p.vz = 0; p.vy -= 16 * dt; this.world.moveBody(p, dt); }
       for (const k of [1, 2, 3, 4, 5]) p.inventory[k]?.update(dt);
       // menu de compra (B) — números escolhem categoria/item enquanto aberto
       if (input.was('buy') || this.touchBuy) { this.touchBuy = false; if (this.buyOpen) this.closeBuyMenu(); else this.openBuyMenu(); }
@@ -734,6 +780,8 @@ export class Game {
         else if (p.bowDraw > 0) { if (p.bowDraw > 0.15 && !frozen) { p.bowPower = p.bowDraw; this.fireWeapon(p, true); } p.bowDraw = 0; }
       } else if (w.def.category === 'throwknife') {
         if (pressed && !frozen && w.tryFire(true)) this.throwKnife(p);
+      } else if (this.takedown) { /* animação de execução em andamento */
+      } else if (w.isMelee && pressed && !frozen && this.backstabTarget(p)) { this.startTakedown(p, this.backstabTarget(p));
       } else if (fireHeld) { if (this.fireWeapon(p, pressed)) { p.inspectT = 0; if (p.weapon.def.category === 'sniper') setTimeout(() => { p.scoped = false; }, 80); } }
       p.updateCamera(dt, s, this.time);
       p.updateViewmodel(dt, input, this.time);
@@ -742,7 +790,7 @@ export class Game {
 
     // --- bots ---
     for (const b of this.bots) {
-      if (b.alive && !frozen) {
+      if (b.alive && !frozen && !b.heldBy) {
         b.update(this, dt);
         if (this.cfg.mode === 'bomb') {
           if (b.hasBomb) this.bomb.plantStep(b, dt, b.acting && b.state === 'plant');
@@ -758,8 +806,10 @@ export class Game {
         m.animate(dt, { speed: Math.hypot(b.vx, b.vz), aimPitch: b.pitch, crouch: Math.max(0, Math.min(1, (1.8 - b.height) / 0.6)), reload: b.weapon.reloading > 0 ? 1 - b.weapon.reloading / b.weapon.def.reloadTime : -1 });
         if (m.currentWeapon !== b.weapon.def.id || m.currentSkin !== b.weapon.def.skin) m.setWeapon(b.weapon.def.id, b.weapon.def.skin);
         m.bombPack.visible = !!b.hasBomb;
+        if (b.heldBy && this.takedown) { const h = Math.min(1, this.takedown.t / 0.35); m.neck.rotation.x = -0.75 * h; m.spine.rotation.x = -0.25 * h; }
       } else m.animate(dt, {});
       m.updateProps(dt);
+      if (m.arteryT > 0) { m.arteryT -= dt; this.effects.arterySpurt(m.neckWorld(this._tmpA ||= new THREE.Vector3()), b.yaw, m.arteryT, this.time); }
       if (m.gushT > 0) { m.gushT -= dt; this.effects.neckSpurt(m.neckWorld(this._tmpV ||= new THREE.Vector3()), Math.min(1, m.gushT)); }
     }
     this.grenades.update(dt); this.tknives.update(dt); this.projectiles.update(dt); this.bomb.update(dt);

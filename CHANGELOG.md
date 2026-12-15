@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.4.1 — 15/12/2026 — Execução pelas costas
+- **Execução com a faca:** chegando por trás de um inimigo (até 1,6 m, pelas costas) e atacando com a faca, você agarra
+  a pessoa, puxa a cabeça para trás e corta o pescoço — a artéria jorra sangue em pulsos para o lado até parar.
+  Mata na hora (ignora colete e capacete) e conta como kill de faca ($1500). De frente continua sendo facada normal.
+
 ## 0.4.0 — 15/12/2026 — Teclas 1–5, facas, arco, besta, lança-granadas e headshot explosivo
 - **Teclas novas:** 1 pistola · 2 arma principal · 3 faca · 4 granadas · 5 facas de arremesso (scroll na mesma ordem).
 - **Facas escolhíveis (grátis):** Tática, Karambit, Baioneta, Canivete Borboleta e Facão — no menu Jogar ou na loja (categoria Facas);

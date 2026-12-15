@@ -126,6 +126,16 @@ with sync_playwright() as p:
         live(); g.playerBuy('gl'); g.debugStep(10); out.w_gl = p.inventory[1]?.def.id; i.pressed.add('Digit2'); g.debugStep(70);
         place(12); aimAt(0.4); click(); g.debugStep(60); out.glHp = e.alive ? e.health : 0;
         return out; }''')
+    ex = pg.evaluate('''() => { const g = window.__TS, p = g.player, i = g.input, e = g.bots[0];
+        for (let n = 0; n < 3000 && g.rounds.phase !== 'live'; n++) g.debugStep(1);
+        i.pressed.add('Digit3'); g.debugStep(40); e.alive = true; e.health = 100; e.armor = 100; e.helmet = true; e.model.reset();
+        e.x = -20; e.z = 0; e.y = 0; e.yaw = Math.PI / 2; p.x = -18.8; p.z = 0; p.y = 0; p.yaw = Math.PI / 2; p.pitch = -0.2; g.debugStep(2);
+        const tgt = !!g.backstabTarget(p); i.mouse.left = true; i.mouse.leftPressed = true; g.debugStep(1); i.mouse.left = false;
+        const started = !!g.takedown; g.debugStep(40); const artery = e.model.arteryT > 0; g.debugStep(40);
+        // de frente não executa
+        e.alive = true; e.health = 100; e.model.reset(); e.yaw = -Math.PI / 2; e.x = -20; p.x = -18.8; g.debugStep(2); const front = !!g.backstabTarget(p);
+        return { tgt, started, killed: !e.alive || artery, artery, done: !g.takedown, front }; }''')
+    check('execucao_pelas_costas', ex['tgt'] and ex['started'] and ex['artery'] and ex['done'] and not ex['front'], ex)
     pg.evaluate('window.__TS.render(true)'); pg.screenshot(path=f'{OUT}/f_specials.png')
     check('teclas_1pistola_2principal_3faca_5arremesso', nw['k1'] == 'pistol' and nw['k2'] == 'k47' and nw['k3'] == 'knife' and nw['k5'] == 'tknife', nw)
     check('faca_escolhivel_karambit', nw['skin'] == 'karambit', nw['skin'])

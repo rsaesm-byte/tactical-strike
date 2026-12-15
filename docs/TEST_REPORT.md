@@ -1,5 +1,8 @@
 # Relatório de testes — 15/12/2026
 
+## v0.4.1 (15/12/2026)
+- `tests/browser_features.py`: 28/28 (nova: execução pelas costas — só por trás, inicia, artéria jorra, termina). Capturas revisadas.
+
 ## v0.4.0 (15/12/2026)
 - `npm test`: 30/30 passando.
 - `tests/browser_features.py`: 27/27 passando, sem erros no console. Novos: teclas 1–5, faca karambit, faca de arremesso

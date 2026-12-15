@@ -306,7 +306,7 @@ export class CharacterModel {
     this.neck.rotation.set(0, 0, 0); this.spine.rotation.set(0, 0, 0); this.flinch.set(0, 0);
     for (const leg of [this.legR, this.legL]) leg.root.rotation.set(0, 0, 0);
     if (this.dropped) { this.dropped.g.removeFromParent(); this.dropped = null; }
-    this.head.visible = true; this.stump.visible = false; this.gushT = 0;
+    this.head.visible = true; this.stump.visible = false; this.gushT = 0; this.arteryT = 0; this.cutThroat = false;
     if (this.helmetFlying) { const m = this.helmetFlying.m; m.removeFromParent(); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.quaternion.identity(); this.head.add(m); this.helmetFlying = null; }
   }
 }

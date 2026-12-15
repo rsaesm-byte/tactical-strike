@@ -323,6 +323,19 @@ export class EffectsManager {
     }
   }
 
+  // artéria cortada: jatos laterais pulsando no ritmo do coração, enfraquecendo até parar
+  arterySpurt(p, yaw, left, time) {
+    if (this.blood <= 0) return;
+    const beat = Math.max(0, Math.sin(time * 9.5)), str = Math.min(1, left / 2.2) * beat; if (str < 0.15) return;
+    const sx = Math.cos(yaw), sz = -Math.sin(yaw); // lateral do pescoço
+    for (let i = 0; i < Math.round(4 * this.q + 1); i++) {
+      const s = (2 + Math.random() * 2.5) * str;
+      this.normal.spawn(p.x + sx * 0.05, p.y, p.z + sz * 0.05, sx * s + (Math.random() - 0.5) * 0.4, 0.6 * s + Math.random() * 0.5, sz * s + (Math.random() - 0.5) * 0.4,
+        { life: 0.7, size: 0.025 + Math.random() * 0.035, gravity: 9.8, color: [0.42, 0.01, 0.02] });
+    }
+    if (Math.random() < 0.05 * str && this.blood >= 0.7) this.addDecal('blood', p.x + sx * 0.8, 0, p.z + sz * 0.8, 0, 1, 0, 0.4 + Math.random() * 0.5);
+  }
+
   // jato de sangue saindo do pescoço (chamado por quadro por ~1,4 s)
   neckSpurt(p, k) {
     if (this.blood <= 0 || Math.random() > 0.7) return;

@@ -1,6 +1,6 @@
 // Atualizador: compara a versão local com version.json publicado e força o navegador a baixar
 // de novo todos os arquivos do jogo (ignora o cache), depois recarrega a página.
-export const VERSION = '0.4.0';
+export const VERSION = '0.4.1';
 
 const cmp = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
 
