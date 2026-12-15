@@ -50,7 +50,7 @@ export function mats() {
   M.fletchA = std({ color: 0xd83a2a, roughness: 0.8 }); M.fletchB = std({ color: 0xf2eee0, roughness: 0.8 });
   M.carbon = std({ color: 0x1c1d20, roughness: 0.45, metalness: 0.2 }); M.olive = M.olive || std({ color: 0x4a5236, roughness: 0.7 }); M.brass = M.brass || std({ color: 0xb8893a, metalness: 0.9, roughness: 0.35 });
   M.paracord = std({ color: 0x3d4a2c, roughness: 0.95 });
-  M.wood = phys({ color: 0xffffff, map: woodGrain(), roughness: 0.5, roughnessMap: rough2, clearcoat: 0.5, clearcoatRoughness: 0.35 });
+  M.wood = phys({ color: 0xd8d0c8, map: woodGrain(), roughness: 0.62, roughnessMap: rough2, clearcoat: 0.18, clearcoatRoughness: 0.5, envMapIntensity: 0.5 });
   M.steelDark = std({ color: 0x6d7378, metalness: 0.9, roughness: 0.35 });
   M.ready = true; return M;
 }
@@ -381,11 +381,49 @@ export function buildWeaponModel(id, opts = {}) {
     const o = WEAPON_MODELS[id] || { kind: 'pistol' };
     spec = ({ pistol: buildPistolVariant, smg: buildSMG, shotgun: buildShotgun, rifle: o.bullpup ? buildBullpupRifle : buildRifleVariant, sniper: buildScout, lmg: buildLMG })[o.kind](g, o);
   }
+  if (id !== 'knife' && !['bow', 'xbow'].includes(id)) addDetails(g, spec, id);
   const muzzle = new THREE.Object3D(); muzzle.position.set(...spec.muzzle);
   const eject = new THREE.Object3D(); eject.position.set(...spec.eject);
   g.add(muzzle, eject);
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   return { group: g, muzzle, eject, mag: spec.mag, slide: spec.slide || null, pump: spec.pump || null, handles: spec.handles || null, draw: spec.draw || null, gripR: g.getObjectByName('gripR'), gripL: g.getObjectByName('gripL') };
+}
+
+// ---------- Detalhes 3D comuns: janela de ejeção com ferrolho, pinos e parafusos, alavancas,
+// boca do cano (quebra-chamas com fendas e furo escuro), trilho picatinny e retém do carregador ----------
+function addDetails(g, spec, id) {
+  const cat = WEAPONS[id]?.category || 'pistol', long = cat !== 'pistol';
+  const [mx, my, mz] = spec.muzzle, [ex, ey, ez] = spec.eject;
+  const hole = M.bore || (M.bore = new THREE.MeshBasicMaterial({ color: 0x050505 }));
+  // furo do cano (escuro de verdade, dá profundidade à boca)
+  const bore = new THREE.Mesh(new THREE.CircleGeometry(long ? 0.0055 : 0.0045, 14), hole); bore.position.set(mx, my, mz - 0.0005); bore.rotation.y = Math.PI; g.add(bore);
+  if (long && id !== 'gl' && cat !== 'shotgun') {
+    // quebra-chamas: corpo com 4 fendas + anel
+    const fh = new THREE.Group(); fh.position.set(mx, my, mz + 0.03); g.add(fh);
+    fh.add(cylZ(0.0105, 0.0105, 0.06, M.parkerized, 14));
+    for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + Math.PI / 4, sl = box(0.003, 0.003, 0.036, hole); sl.position.set(Math.cos(a) * 0.0102, Math.sin(a) * 0.0102, -0.008); sl.rotation.z = a; fh.add(sl); }
+    add(fh, cylZ(0.0115, 0.0115, 0.008, M.gunmetal, 14), 0, 0, 0.026);
+  }
+  // janela de ejeção: recorte escuro + ferrolho de aço aparecendo
+  const port = box(0.002, long ? 0.016 : 0.011, long ? 0.05 : 0.03, hole); port.position.set(ex + 0.0015, ey, ez); g.add(port);
+  const boltFace = box(0.003, long ? 0.011 : 0.008, long ? 0.035 : 0.022, M.steel); boltFace.position.set(ex + 0.0005, ey, ez); g.add(boltFace);
+  if (long) { const dc = box(0.0025, 0.011, 0.048, M.parkerized); dc.position.set(ex + 0.003, ey - 0.011, ez); dc.rotation.z = -0.5; g.add(dc); } // tampa contra poeira aberta
+  // pinos e parafusos dos dois lados (cabeças de aço com rebaixo)
+  const gr = g.getObjectByName('gripR'); const gy = gr ? gr.position.y : -0.03, gz = gr ? gr.position.z : 0.01;
+  const pins = long ? [[gz - 0.04, gy + 0.045], [gz - 0.085, gy + 0.045], [gz + 0.03, gy + 0.06], [gz - 0.16, gy + 0.065]] : [[gz - 0.03, gy + 0.05], [gz - 0.07, gy + 0.05]];
+  for (const [pz, py] of pins) for (const sx of [-1, 1]) {
+    const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 0.002, 10), M.steelDark); pin.rotation.z = Math.PI / 2; pin.position.set(sx * (long ? 0.0215 : 0.0155), py, pz); g.add(pin);
+    const slot = box(0.0005, 0.0045, 0.0009, hole); slot.position.set(sx * (long ? 0.0226 : 0.0166), py, pz); g.add(slot);
+  }
+  // seletor de tiro / trava e retém do carregador (lado esquerdo)
+  const sel = box(0.003, 0.006, 0.018, M.gunmetal); sel.position.set(-(long ? 0.023 : 0.017), gy + 0.035, gz + 0.012); sel.rotation.x = 0.5; g.add(sel);
+  const rel = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.004, 10), M.steelDark); rel.rotation.z = Math.PI / 2; rel.position.set(long ? 0.023 : 0.016, gy + 0.025, gz - (long ? 0.07 : 0.03)); g.add(rel);
+  // trilho picatinny no topo do receptor (armas longas sem luneta própria)
+  if (long && !WEAPONS[id]?.scope && !['gl', 'shot_s12', 'shot_a8', 'k47'].includes(id)) {
+    const top = ey + 0.024, rail = new THREE.Group(); rail.position.set(0, top, ez - 0.02); g.add(rail);
+    add(rail, box(0.021, 0.004, 0.17, M.parkerized));
+    for (let i = 0; i < 14; i++) { add(rail, box(0.023, 0.0045, 0.0055, M.parkerized), 0, 0.004, -0.08 + i * 0.0123); add(rail, box(0.0215, 0.0015, 0.0025, hole), 0, 0.0055, -0.074 + i * 0.0123); }
+  }
 }
 
 // ---------- Especiais: arco, besta de repetição, lança-granadas ----------

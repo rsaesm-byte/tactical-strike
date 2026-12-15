@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 0.5.1 — 15/12/2026 — Detalhes, luz e sombra nas armas
+- **Detalhes 3D em todas as armas de fogo:** furo escuro do cano, quebra-chamas com 4 fendas e anel, janela de ejeção com
+  ferrolho de aço aparecendo e tampa contra poeira aberta, pinos e parafusos com fenda dos dois lados, seletor de tiro,
+  retém do carregador e trilho picatinny com ranhuras nas armas longas.
+- **Texturas:** pontilhado fino nas empunhaduras, desgaste mais fino no metal, madeira com veios e verniz acetinado.
+- **Luz do disparo:** o clarão agora ilumina paredes, chão e aliados ao redor (luz no mundo), e a luz na arma varia de
+  cor e força a cada tiro.
+- **Sombras:** a arma e as mãos fazem sombra nelas mesmas (sombra própria em 1ª pessoa) e o seu corpo projeta sombra
+  no chão, acompanhando os movimentos, a arma e o agachar.
+- **Cano quente:** depois de rajadas, sai fumaça fina da boca do cano.
+
 ## 0.5.0 — 15/12/2026 — Armas e personagens mais realistas
 - **Personagens (CT e Terroristas) refeitos:** proporções humanas (coxas, panturrilhas, braços e ombros com volume), tronco com
   peito/abdômen/gola, colete porta-placas arredondado com fitas MOLLE em relevo, cinta lateral, alças acolchoadas,

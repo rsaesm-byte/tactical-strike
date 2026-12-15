@@ -370,6 +370,17 @@ export class EffectsManager {
     this.muzzleSmoke({ x, y, z }, dir);
   }
 
+  // clarão do disparo do jogador iluminando o ambiente (paredes, chão, aliados)
+  muzzleLight(x, y, z, k = 1) {
+    const f = this.flashes[this.flashIdx++ % this.flashes.length];
+    f.light.position.set(x, y, z); f.light.intensity = 9 * k; f.light.distance = 7 + 4 * k; f.life = 0.05;
+  }
+  // fumaça fina saindo do cano quente
+  barrelSmoke(x, y, z, heat) {
+    this.smoke.spawn(x, y, z, (Math.random() - 0.5) * 0.08, 0.25 + Math.random() * 0.2, (Math.random() - 0.5) * 0.08,
+      { life: 1.4, size: 0.03, sizeEnd: 0.22, gravity: -0.15, drag: 1.2, color: [0.8, 0.8, 0.8], alpha: Math.min(0.35, heat * 0.22), ground: false, spin: 0.6 });
+  }
+
   muzzleSmoke(pos, dir) {
     const dx = dir ? dir.x : 0, dz = dir ? dir.z : 0;
     for (let i = 0; i < Math.round(3 * this.q); i++)

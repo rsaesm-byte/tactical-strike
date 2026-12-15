@@ -34,11 +34,11 @@ export class Player extends Actor {
     const arms = buildArms(isNade ? 'grenade' : id, this.team);
     flattenMerge(w.group, new Set([w.mag, w.slide, w.handles, w.draw].filter(Boolean))); flattenMerge(arms);
     const g = new THREE.Group(); g.add(w.group, arms);
-    g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
+    g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
     // clarão do cano (sprite + luz)
     const cat = WEAPONS[id]?.category;
     const flash = makeMuzzleFlash(this.fxTex, cat === 'sniper' ? 2.6 : cat === 'pistol' ? 1.4 : cat === 'shotgun' ? 2.6 : cat === 'smg' ? 1.7 : 2.1); w.muzzle.add(flash);
-    const light = new THREE.PointLight(0xffb060, 0, 5, 2); w.muzzle.add(light);
+    const light = new THREE.PointLight(0xffb060, 0, 2.5, 1.6); light.position.set(0, 0.02, 0.05); w.muzzle.add(light);
     this.models[key] = { root: g, ...w, flash, light };
     g.visible = false; this.viewRoot.add(g);
     return this.models[key];
@@ -204,7 +204,7 @@ export class Player extends Actor {
     r.visible = this.scopeT < 0.7;
     r.position.set(px, py, pz); r.rotation.set(rx, ry, rz);
     // clarão
-    if (this.flashT > 0) { this.flashT -= dt; if (this.newFlash) { m.flash.userData.fire(); this.newFlash = false; } m.light.intensity = 6; }
+    if (this.flashT > 0) { this.flashT -= dt; if (this.newFlash) { m.flash.userData.fire(); this.newFlash = false; } m.light.intensity = 4 + Math.random() * 4; m.light.color.setHSL(0.07 + Math.random() * 0.04, 1, 0.62); }
     else { m.flash.visible = false; m.light.intensity = 0; }
   }
 }

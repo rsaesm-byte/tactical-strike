@@ -17,5 +17,16 @@ with sync_playwright() as p:
         pg.screenshot(path=f'{OUT}/vm_{name}.png')
     pg.evaluate('''() => { const g = window.__TS, p = g.player; p.givePrimary('sniper'); p.weapon.equipping = 0; p.showWeapon(); g.debugStep(3); g.render(true); }''')
     pg.screenshot(path=f'{OUT}/vm_sniper.png')
+    # disparo: clarão iluminando arma, mãos e ambiente (lugar sombreado para ver a luz)
+    pg.evaluate('''() => { const g = window.__TS, p = g.player; g.audio.enabled = false; p.givePrimary('rifle'); p.switchTo(1); p.showWeapon(); p.weapon.equipping = 0; p.x = 4; p.z = -9; p.yaw = Math.PI * 0.75; p.pitch = 0.0; g.debugStep(20);
+      g.rounds.phase = 'live'; g.fireWeapon(p, true); p.newFlash = true; g.debugStep(1); g.render(true); }''')
+    pg.screenshot(path=f'{OUT}/vm_fire.png')
+    pg.evaluate('''() => { const g = window.__TS; g.debugStep(12); g.render(true); }''')
+    pg.screenshot(path=f'{OUT}/vm_fire_after.png')
+    # close-up (zoom na arma) para revisar detalhes
+    for gun in ['rifle', 'k47', 'smg_u45', 'pistol']:
+        pg.evaluate('''(gun) => { const g = window.__TS, p = g.player; if (gun === 'pistol') p.switchTo(2); else { p.givePrimary(gun); p.switchTo(1); } p.showWeapon(); p.weapon.equipping = 0; p.x = -20; p.z = 0; p.yaw = Math.PI * 0.5; p.pitch = 0.05; g.debugStep(20);
+          const vc = g.viewCamera; vc.fov = 28; vc.updateProjectionMatrix(); vc.position.set(0.42, -0.06, -0.25); vc.lookAt(0.12, -0.19, -0.5); g.render(true); vc.position.set(0, 0, 0); vc.rotation.set(0, 0, 0); }''', gun)
+        pg.screenshot(path=f'{OUT}/vm_close_{gun}.png')
     print(errs); b.close()
 h.shutdown()

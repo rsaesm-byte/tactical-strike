@@ -57,6 +57,10 @@ export class Game {
     this.viewHemi = new THREE.HemisphereLight(0xfff0dc, 0x6b5a44, 1.4); this.viewScene.add(this.viewHemi);
     this.viewSun = new THREE.DirectionalLight(0xfff0d6, 2.2); this.viewScene.add(this.viewSun, this.viewSun.target);
     // luz de contorno na arma em 1ª pessoa: realça arestas e o brilho do metal
+    // sombras na arma em 1ª pessoa (mãos e peças fazem sombra na própria arma)
+    this.viewSun.castShadow = true; this.viewSun.shadow.mapSize.set(1024, 1024); this.viewSun.shadow.bias = -0.0008; this.viewSun.shadow.normalBias = 0.002;
+    { const c = this.viewSun.shadow.camera; c.left = -0.45; c.right = 0.45; c.top = 0.45; c.bottom = -0.45; c.near = 0.05; c.far = 4; }
+    this.viewSun.target.position.set(0.12, -0.18, -0.45);
     this.viewRim = new THREE.DirectionalLight(0xcfe0ff, 1.1); this.viewRim.position.set(-1, 0.6, 1.2); this.viewScene.add(this.viewRim);
 
     // textura a textura, com progresso (geração procedural)
@@ -155,6 +159,9 @@ export class Game {
     this.actors = []; this.bots = [];
     const player = this.player = new Player({ name: 'Você', team: cfg.team, camera: this.camera, viewScene: this.viewScene });
     player.knifeSkin = this.settings.data.knifeSkin || 'tactical'; player.inventory[3] = player.makeKnife();
+    // sombra do próprio corpo no chão: modelo 3D invisível que só projeta sombra
+    if (this.playerShadow) this.playerShadow.root.removeFromParent();
+    this.playerShadow = new CharacterModel(cfg.team, 0); this.scene.add(this.playerShadow.root);
     player.setFxTextures(this.effects.tex);
     this.actors.push(player);
     const names = [...BOT_NAMES].sort(() => Math.random() - 0.5);
@@ -407,6 +414,18 @@ export class Game {
     if (T.t >= 1.15) { v.heldBy = null; this.takedown = null; }
   }
 
+  updatePlayerShadow(dt) {
+    const sh = this.playerShadow, p = this.player; if (!sh) return;
+    const show = p.alive && this.settings.preset.shadows; sh.root.visible = show; if (!show) return;
+    if (sh.currentWeapon !== p.weapon.def.id || !sh.shadowReady) { sh.setWeapon(p.weapon.def.id, p.weapon.def.skin); this.shadowOnly(sh.root); sh.shadowReady = true; }
+    sh.root.position.set(p.x, p.y, p.z); sh.root.rotation.y = p.yaw;
+    sh.animate(dt, { speed: Math.hypot(p.vx, p.vz), aimPitch: p.pitch, crouch: Math.max(0, Math.min(1, (1.8 - p.height) / 0.6)), reload: p.weapon.reloading > 0 ? 1 - p.weapon.reloading / p.weapon.def.reloadTime : -1 });
+  }
+  shadowOnly(root) {
+    const m = this._shadowMat ||= new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+    root.traverse((o) => { if (o.isMesh) { o.material = m; o.castShadow = true; o.receiveShadow = false; } });
+  }
+
   // headshot fatal: com sangue ligado a cabeça explode; sem sangue só o capacete voa
   blowHead(victim, pos, dir) {
     if (this.effects.blood > 0) { victim.model.explodeHead(dir.x, dir.z); this.effects.headGib(pos.x, pos.y, pos.z, dir, this.world); this.audio.impact('flesh', pos); }
@@ -606,6 +625,8 @@ export class Game {
       if (def.silent) this.audio.bowShot(pos, true); else this.audio.gunshot(def, pos, { local: true });
       if (!w.isMelee && def.silent) { this.player.applyRecoil(w.recoilKick()); this.stats.recordShot(def.id); }
       else if (!w.isMelee) {
+        { const mw = this.muzzleWorld(actor); this.effects.muzzleLight(mw.x, mw.y, mw.z, def.category === 'shotgun' || def.category === 'sniper' ? 1.6 : def.category === 'pistol' ? 0.8 : 1.1); }
+        this.player.heat = Math.min(1.5, (this.player.heat || 0) + (def.category === 'smg' || def.category === 'rifle' || def.category === 'heavy' ? 0.06 : 0.12));
         { const rk = w.recoilKick(), f = 1 - 0.07 * (actor.streak || 0); this.player.applyRecoil({ ...rk, pitch: rk.pitch * f, yaw: rk.yaw * f }); } this.player.flashT = 0.045; this.player.shake += def.category === 'sniper' || def.category === 'shotgun' ? 0.6 : def.id === 'magnum' ? 0.4 : 0.12;
         this.stats.recordShot(def.id);
         const m = this.player.models[this.player.modelKey(def)];
@@ -785,6 +806,9 @@ export class Game {
       } else if (this.takedown) { /* animação de execução em andamento */
       } else if (w.isMelee && pressed && !frozen && this.backstabTarget(p)) { this.startTakedown(p, this.backstabTarget(p));
       } else if (fireHeld) { if (this.fireWeapon(p, pressed)) { p.inspectT = 0; if (p.weapon.def.category === 'sniper') setTimeout(() => { p.scoped = false; }, 80); } }
+      this.updatePlayerShadow(dt);
+      // cano quente: depois de muitos tiros sai fumaça fina da boca do cano
+      if (p.heat > 0) { p.heat = Math.max(0, p.heat - dt * 0.35); if (p.heat > 0.55 && p.weapon.sinceShot > 0.25 && Math.random() < p.heat * 0.35 && !p.weapon.isMelee) { const mw = this.muzzleWorld(p); this.effects.barrelSmoke(mw.x, mw.y, mw.z, p.heat); } }
       p.updateCamera(dt, s, this.time);
       p.updateViewmodel(dt, input, this.time);
       this.playerSpots(dt);
@@ -868,7 +892,7 @@ export class Game {
     if (withView && this.player?.alive) {
       this.player.viewRoot.visible = true;
       // luz do viewmodel acompanha o sol no espaço da câmera
-      this.viewSun.position.copy(this.sunDir).applyQuaternion(this.camera.quaternion.clone().invert());
+      this.viewSun.position.copy(this.sunDir).applyQuaternion(this.camera.quaternion.clone().invert()).multiplyScalar(1.6).add(this.viewSun.target.position);
       r.clearDepth(); r.render(this.viewScene, this.viewCamera);
     }
   }

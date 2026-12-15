@@ -94,7 +94,7 @@ export function stippleNormal() {
   const [c, x] = canvas(128), r = rng(53);
   x.fillStyle = '#808080'; x.fillRect(0, 0, 128, 128);
   for (let i = 0; i < 2200; i++) { const v = r() < 0.5 ? 60 : 200; x.fillStyle = `rgb(${v},${v},${v})`; x.beginPath(); x.arc(r() * 128, r() * 128, 0.7 + r() * 0.9, 0, 7); x.fill(); }
-  const t = toNormal(c, 1.4); t.repeat.set(5, 5); return (cache.stipple = t);
+  const t = toNormal(c, 1.4); t.repeat.set(22, 22); return (cache.stipple = t);
 }
 export function wearRoughness() {
   if (cache.wear) return cache.wear;
@@ -102,7 +102,7 @@ export function wearRoughness() {
   x.fillStyle = '#c8c8c8'; x.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 260; i++) { const v = 70 + r() * 70; x.strokeStyle = `rgba(${v},${v},${v},${0.3 + r() * 0.5})`; x.lineWidth = 0.5 + r(); const px = r() * 256, py = r() * 256, a = r() * 6, l = 4 + r() * 26; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); x.stroke(); }
   for (let i = 0; i < 40; i++) { const g = x.createRadialGradient(0, 0, 0, 0, 0, 14); const px = r() * 256, py = r() * 256; x.save(); x.translate(px, py); g.addColorStop(0, 'rgba(90,90,90,0.5)'); g.addColorStop(1, 'rgba(90,90,90,0)'); x.fillStyle = g; x.fillRect(-14, -14, 28, 28); x.restore(); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); return (cache.wear = t);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(9, 9); return (cache.wear = t);
 }
 
 // caixa com cantos arredondados (extrusão com chanfro) — coletes, bolsas, botas
