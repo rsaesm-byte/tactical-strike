@@ -71,19 +71,20 @@ export class WeaponState {
   }
 
   // Recuo do próximo/último disparo (pitch, yaw) em radianos
+  // (recuo geral 1,7x mais forte que antes, com tremida aleatória por tiro)
   recoilKick() {
-    const d = this.def;
+    const d = this.def, K = 1.7, j = () => (Math.random() * 2 - 1);
     if (d.recoilPattern) {
       const p = d.recoilPattern[Math.min(this.shotsFired - 1, d.recoilPattern.length - 1)];
-      return { pitch: p[0], yaw: p[1] };
+      return { pitch: p[0] * K * (1 + j() * 0.12), yaw: p[1] * K + j() * p[0] * 0.25 };
     }
-    return { pitch: d.recoil?.pitch ?? 0, yaw: (Math.random() * 2 - 1) * (d.recoil?.yaw ?? 0) };
+    return { pitch: (d.recoil?.pitch ?? 0) * K * (1 + j() * 0.1), yaw: j() * (d.recoil?.yaw ?? 0) * K };
   }
 
   startReload() {
     if (this.isMelee || this.reloading > 0 || this.equipping > 0) return false;
     if (this.mag >= this.def.magSize || this.reserve <= 0) return false;
-    this.reloading = this.def.reloadTime;
+    this.reloadTotal = this.def.reloadTime * 0.85 / (this.rateMul || 1); this.reloading = this.reloadTotal;
     this.shotsFired = 0;
     return true;
   }
@@ -98,7 +99,7 @@ export class WeaponState {
         this.reloading = 0;
         if (this.def.perShellReload) { // um cartucho por vez; continua até encher
           if (this.reserve > 0 && this.mag < this.def.magSize) { this.mag++; this.reserve--; this.shellsLoaded = (this.shellsLoaded || 0) + 1; }
-          if (this.reserve > 0 && this.mag < this.def.magSize) this.reloading = this.def.reloadTime;
+          if (this.reserve > 0 && this.mag < this.def.magSize) { this.reloadTotal = this.def.reloadTime * 0.85 / (this.rateMul || 1); this.reloading = this.reloadTotal; }
         } else {
           const need = this.def.magSize - this.mag;
           const take = Math.min(need, this.reserve);

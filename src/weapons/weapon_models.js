@@ -693,7 +693,7 @@ export function buildArms(id, team = 'atk') {
   const arms = new THREE.Group(); const sleeve = team === 'def' ? M.sleeveCT : M.sleeve;
   // cada braço: mão no alvo, antebraço apontando para trás/baixo em direção ao ombro (fora da tela)
   const mkArm = (side, hx, hy, hz, dir, roll = 0) => {
-    const g = new THREE.Group(); g.position.set(hx, hy, hz); arms.add(g);
+    const g = new THREE.Group(); g.position.set(hx, hy, hz); g.name = side > 0 ? 'armR' : 'armL'; arms.add(g);
     // antebraço aponta de volta ao ombro (fora da tela); a mão continua à frente
     g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...dir).normalize());
     g.rotateY(roll);

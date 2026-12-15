@@ -156,6 +156,18 @@ with sync_playwright() as p:
         return { fmj, ap, tracerOn, hitInc, burned, name: document.getElementById('weapon-name').textContent }; }''')
     check('municao_perfurante_atravessa_parede', am['fmj'] == 0 and am['ap'] > 0, am)
     check('municao_tracante_e_incendiaria', am['tracerOn'] and am['hitInc'] > 0 and am['burned'] > 0, am)
+    fu = pg.evaluate('''() => { const g = window.__TS, p = g.player, i = g.input, e = g.bots[0]; for (let n = 0; n < 3000 && g.rounds.phase !== 'live'; n++) g.debugStep(1);
+        g.playerBuy('k47'); i.pressed.add('Digit2'); g.debugStep(60); p.streak = 0; p.furyT = 0; g.debugStep(1);
+        const w = p.weapon; w.mag = 5; w.startReload(); const t0 = w.reloadTotal; w.reloading = 0; w.mag = w.def.magSize;
+        // matar com a faca -> fúria (nível máximo por 4 s)
+        e.alive = true; e.health = 1; g.handleKill(e, p, { ...g.WEAPONS.knife }, false, { x: 0, y: 0, z: 1 }); g.debugStep(2);
+        const lvl = p.streakLevel, fury = +p.furyT.toFixed(1); w.mag = 5; w.startReload(); const t1 = w.reloadTotal; w.reloading = 0; w.mag = w.def.magSize;
+        w.shotsFired = 1; const k = w.recoilKick();
+        g.debugStep(260); const after = p.streakLevel;
+        p.health = 100; g.onPlayerHurt(e, 30); g.hud.update(g, 0.016); const blur = document.getElementById('game').style.filter, bloodOp = +document.getElementById('blood-screen').style.opacity;
+        return { t0: +t0.toFixed(2), t1: +t1.toFixed(2), lvl, fury, after, blur, bloodOp }; }''')
+    check('furia_da_faca_e_recarga_rapida', fu['lvl'] == 5 and fu['fury'] > 3.5 and fu['t1'] < fu['t0'] * 0.6 and 1 <= fu['after'] < 5, fu)
+    check('tomar_tiro_sangue_e_embacado', 'blur' in fu['blur'] and fu['bloodOp'] > 0.3, fu)
     pg.evaluate('window.__TS.render(true)'); pg.screenshot(path=f'{OUT}/f_specials.png')
     check('teclas_1pistola_2principal_3faca_5arremesso', nw['k1'] == 'pistol' and nw['k2'] == 'k47' and nw['k3'] == 'knife' and nw['k5'] == 'tknife', nw)
     check('faca_escolhivel_karambit', nw['skin'] == 'karambit', nw['skin'])

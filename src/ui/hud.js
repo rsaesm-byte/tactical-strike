@@ -168,6 +168,34 @@ export class Hud {
     const h = $('hitmarker'); h.classList.toggle('head', !!head); h.style.opacity = 1; this.hitT = 0.18;
   }
 
+  // sangue na tela: respingos e gotas escorrendo, proporcional ao dano; some aos poucos
+  bloodScreen(dmg, blood) {
+    this.hurtBlur = Math.min(4, (this.hurtBlur || 0) + 0.8 + dmg / 25);
+    const cv = $('blood-screen'); if (!cv) return;
+    if (cv.width !== innerWidth) { cv.width = innerWidth; cv.height = innerHeight; }
+    const ctx = cv.getContext('2d'), W = cv.width, H = cv.height, n = Math.round(2 + dmg / 8);
+    this.drips ||= [];
+    for (let i = 0; i < n; i++) {
+      // respingos concentrados nas bordas
+      const edge = Math.random(), x = edge < 0.5 ? (Math.random() < 0.5 ? Math.random() * W * 0.25 : W - Math.random() * W * 0.25) : Math.random() * W, y = edge < 0.5 ? Math.random() * H : (Math.random() < 0.6 ? Math.random() * H * 0.25 : H - Math.random() * H * 0.2);
+      const r = (12 + Math.random() * 40) * (0.6 + dmg / 60) * (blood > 0 ? 1 : 0.6);
+      const gr = ctx.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(120,0,4,0.85)'); gr.addColorStop(0.6, 'rgba(150,6,10,0.55)'); gr.addColorStop(1, 'rgba(150,6,10,0)');
+      ctx.fillStyle = gr; ctx.beginPath(); for (let k = 0; k <= 14; k++) { const a = k / 14 * Math.PI * 2, rr = r * (0.7 + Math.random() * 0.5); ctx[k ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.fill();
+      for (let k = 0; k < 5; k++) { const a = Math.random() * 6.28, d = r * (1 + Math.random() * 1.2); ctx.fillStyle = 'rgba(130,0,6,0.7)'; ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, 1.5 + Math.random() * 4, 0, 7); ctx.fill(); }
+      if (blood > 0 && Math.random() < 0.6) this.drips.push({ x: x + (Math.random() - 0.5) * r, y, v: 15 + Math.random() * 40, w: 2 + Math.random() * 4, life: 1.2 + Math.random() * 1.5 });
+    }
+    this.bloodA = Math.min(1, (this.bloodA || 0) + 0.4 + dmg / 80);
+  }
+  updateBloodScreen(dt, low) {
+    const cv = $('blood-screen'); if (!cv) return;
+    const ctx = cv.getContext('2d');
+    for (const d of this.drips || []) { d.life -= dt; const y0 = d.y; d.y += d.v * dt; d.v *= 0.995; ctx.strokeStyle = 'rgba(115,0,5,0.6)'; ctx.lineWidth = d.w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(d.x, y0); ctx.lineTo(d.x, d.y); ctx.stroke(); }
+    this.drips = (this.drips || []).filter((d) => d.life > 0);
+    this.bloodA = Math.max(low * 0.55, (this.bloodA || 0) - dt * 0.28);
+    cv.style.opacity = this.bloodA.toFixed(3);
+    if (this.bloodA <= 0.01 && !this.drips.length) ctx.clearRect(0, 0, cv.width, cv.height);
+  }
+
   damage(amount, angle) {
     this.vignette = Math.min(1, this.vignette + amount / 50);
     const d = document.createElement('div'); d.className = 'dd'; d.style.transform = `rotate(${angle}rad)`;
@@ -217,8 +245,17 @@ export class Hud {
     $('inv-slots').innerHTML = [[2, 1], [1, 2], [3, 3]].map(([k, key]) => p.inventory[k] ? `<span class="${p.slot === k ? 'on' : ''}">${key} ${p.inventory[k].def.category === 'melee' ? 'FACA ' + (p.inventory[k].def.short || '') : p.inventory[k].def.name.split(' ')[0]}</span>` : '').join('') +
       (p.grenades.length ? `<span class="${p.slot === 4 ? 'on' : ''}">4 ${p.grenades.map((g) => nadeShort[g]).join(' ')}</span>` : '') +
       (p.throwKnives > 0 ? `<span class="${p.slot === 5 ? 'on' : ''}">5 ✦×${p.throwKnives}</span>` : '');
-    const sk = p.alive ? p.streak || 0 : 0, se = $('streak');
-    se.style.display = sk ? 'block' : 'none'; if (sk) se.textContent = `🔥 x${sk}  +${sk * 5}% velocidade  +${sk * 9}% precisão`;
+    const sk = p.alive ? p.streakLevel || 0 : 0, se = $('streak');
+    se.style.display = sk ? 'block' : 'none';
+    if (sk) se.textContent = (p.furyT > 0 ? `🔪 FÚRIA ${p.furyT.toFixed(1)}s  ` : `🔥 x${sk}  `) + `recarga +${sk * 16}%  recuo −${sk * 17}%  precisão +${sk * 12}%  velocidade +${sk * 7}%`;
+    se.classList.toggle('fury', p.furyT > 0);
+    // visão embaçada e sangue na tela depois de tomar tiro (e com pouca vida)
+    const low = p.alive && p.health < 35 ? (35 - p.health) / 35 : 0;
+    this.hurtBlur = Math.max(0, (this.hurtBlur || 0) - dt * 2.2);
+    const blur = Math.min(4, this.hurtBlur + low * 1.2);
+    const cv = $('game'); const f = blur > 0.05 ? `blur(${blur.toFixed(2)}px) saturate(${(1 - Math.min(0.6, blur * 0.12 + low * 0.3)).toFixed(2)})` : '';
+    if (cv.style.filter !== f) cv.style.filter = f;
+    this.updateBloodScreen(dt, low);
     $('bomb-icon').style.display = p.hasBomb && p.alive ? 'block' : 'none';
     $('money').textContent = `$ ${p.money}`;
     $('score-atk').textContent = r.score.atk; $('score-def').textContent = r.score.def;
@@ -231,7 +268,7 @@ export class Hud {
     $('round-label').textContent = r.phase === 'freeze' ? `ROUND ${r.round} · PREPARAR` : `ROUND ${r.round}`;
     // recarga
     const rb = $('reload-bar');
-    if (w.reloading > 0) { rb.style.display = 'block'; rb.firstElementChild.style.width = (1 - w.reloading / w.def.reloadTime) * 100 + '%'; } else rb.style.display = 'none';
+    if (w.reloading > 0) { rb.style.display = 'block'; rb.firstElementChild.style.width = (1 - w.reloading / (w.reloadTotal || w.def.reloadTime)) * 100 + '%'; } else rb.style.display = 'none';
     // mensagens
     if (this.msgT > 0) { this.msgT -= dt; if (this.msgT <= 0) { $('center-msg').textContent = ''; $('sub-msg').textContent = ''; } }
     if (this.hitT > 0) { this.hitT -= dt; if (this.hitT <= 0) $('hitmarker').style.opacity = 0; }

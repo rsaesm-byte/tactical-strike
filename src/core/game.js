@@ -419,7 +419,7 @@ export class Game {
     const show = p.alive && this.settings.preset.shadows; sh.root.visible = show; if (!show) return;
     if (sh.currentWeapon !== p.weapon.def.id || !sh.shadowReady) { sh.setWeapon(p.weapon.def.id, p.weapon.def.skin); this.shadowOnly(sh.root); sh.shadowReady = true; }
     sh.root.position.set(p.x, p.y, p.z); sh.root.rotation.y = p.yaw;
-    sh.animate(dt, { speed: Math.hypot(p.vx, p.vz), aimPitch: p.pitch, crouch: Math.max(0, Math.min(1, (1.8 - p.height) / 0.6)), reload: p.weapon.reloading > 0 ? 1 - p.weapon.reloading / p.weapon.def.reloadTime : -1 });
+    sh.animate(dt, { speed: Math.hypot(p.vx, p.vz), aimPitch: p.pitch, crouch: Math.max(0, Math.min(1, (1.8 - p.height) / 0.6)), reload: p.weapon.reloading > 0 ? 1 - p.weapon.reloading / (p.weapon.reloadTotal || p.weapon.def.reloadTime) : -1 });
   }
   shadowOnly(root) {
     const m = this._shadowMat ||= new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
@@ -542,7 +542,7 @@ export class Game {
 
   onReload(actor) {
     const near = Math.hypot(actor.x - this.player.x, actor.z - this.player.z) < 20;
-    if (actor === this.player || near) this.audio.reload(actor.weapon.def.id, { x: actor.x, y: actor.eyeY, z: actor.z }, actor === this.player, actor.weapon.def.reloadTime);
+    if (actor === this.player || near) this.audio.reload(actor.weapon.def.id, { x: actor.x, y: actor.eyeY, z: actor.z }, actor === this.player, actor.weapon.reloadTotal || actor.weapon.def.reloadTime);
     if (actor.isBot) this.emitSound(actor, 9, 'reload');
   }
 
@@ -563,7 +563,7 @@ export class Game {
     // sequência de kills: cada kill (até 5) deixa a mira mais precisa
     // mirando pela mira: dispersão cai 65% (rifles) a 55% (pistolas)
     const adsK = actor === this.player ? (actor.adsT || 0) * Math.min(0.85, (def.category === 'pistol' ? 0.55 : 0.65) + (OPTICS[def.optic]?.adsBonus || 0)) : 0;
-    const sharp = (1 - 0.09 * (actor.streak || 0)) * (1 - adsK);
+    const sharp = (1 - 0.12 * (actor.streakLevel || 0)) * (1 - adsK);
     const spread = w.isMelee ? 0 : sharp * Math.max(0, w.currentSpread({ moving: Math.min(1, hs / 5.4), airborne: !actor.onGround, crouching: actor.crouching, scoped: actor.scoped }) - def.spreadPerShot);
     const pellets = def.projectile ? 0 : (def.pellets || 1);
     if (def.projectile) {
@@ -647,7 +647,8 @@ export class Game {
       else if (!w.isMelee) {
         { const mw = this.muzzleWorld(actor); this.effects.muzzleLight(mw.x, mw.y, mw.z, def.category === 'shotgun' || def.category === 'sniper' ? 1.6 : def.category === 'pistol' ? 0.8 : 1.1); }
         this.player.heat = Math.min(1.5, (this.player.heat || 0) + (def.category === 'smg' || def.category === 'rifle' || def.category === 'heavy' ? 0.06 : 0.12));
-        { const rk = w.recoilKick(), f = (1 - 0.07 * (actor.streak || 0)) * (1 - 0.3 * (actor.adsT || 0)); this.player.applyRecoil({ ...rk, pitch: rk.pitch * f, yaw: rk.yaw * f }); } this.player.flashT = 0.045; this.player.shake += def.category === 'sniper' || def.category === 'shotgun' ? 0.6 : def.id === 'magnum' ? 0.4 : 0.12;
+        { const rk = w.recoilKick(), f = (1 - 0.17 * (actor.streakLevel || 0)) * (1 - 0.3 * (actor.adsT || 0));
+        this.player.shake += (def.kickShake || (def.category === 'sniper' || def.category === 'shotgun' ? 0.35 : 0.12)) * (1 - 0.15 * (actor.streakLevel || 0)); this.player.applyRecoil({ ...rk, pitch: rk.pitch * f, yaw: rk.yaw * f }); } this.player.flashT = 0.045; this.player.shake += def.category === 'sniper' || def.category === 'shotgun' ? 0.6 : def.id === 'magnum' ? 0.4 : 0.12;
         this.stats.recordShot(def.id);
         const m = this.player.models[this.player.modelKey(def)];
         if (m && def.id !== 'knife' && !def.perShellReload && !def.projectile) { m.eject.updateWorldMatrix(true, false); const v = new THREE.Vector3().setFromMatrixPosition(m.eject.matrixWorld); this.camera.localToWorld(v);
@@ -690,7 +691,11 @@ export class Game {
     const p = this.player;
     const ang = Math.atan2(attacker.x - p.x, attacker.z - p.z);
     const rel = -(ang - Math.atan2(-Math.sin(p.yaw), -Math.cos(p.yaw)));
-    this.hud.damage(dmg, rel); this.audio.hurt(); p.shake += 0.4; p.punch = Math.max(p.punch, 0.5);
+    this.hud.damage(dmg, rel); this.audio.hurt(); p.shake += 0.4 + dmg / 45; p.punch = Math.max(p.punch, 0.5);
+    // tranco na mira (flinch) proporcional ao dano, para um lado aleatório
+    const fl = Math.min(0.07, 0.012 + dmg * 0.0011); p.recoilPitch += fl * (0.6 + Math.random() * 0.6); p.recoilYaw += (Math.random() * 2 - 1) * fl;
+    p.hurtRoll = (Math.random() < 0.5 ? -1 : 1) * Math.min(0.12, dmg * 0.003);
+    this.hud.bloodScreen(dmg, this.effects.blood);
   }
 
   handleKill(victim, killer, def, head, dir) {
@@ -708,8 +713,10 @@ export class Game {
       this.stats.recordKill(def.id); this.audio.ui('kill');
       if (head) { this.hud.headshotToon(victim.team); this.audio.headshotVoice(); }
     }
-    if (victim === this.player) this.player.streak = 0;
-    if (killer === this.player && victim !== this.player && victim.team !== this.player.team) { const p = this.player; p.streak = Math.min(5, (p.streak || 0) + 1); this.hud.streak(p.streak); }
+    if (victim === this.player) { this.player.streak = 0; this.player.furyT = 0; }
+    if (killer === this.player && victim !== this.player && victim.team !== this.player.team) { const p = this.player; p.streak = Math.min(5, (p.streak || 0) + 1);
+      if (def.category === 'melee') { p.furyT = 4; this.hud.message('', 'FÚRIA DA FACA! MÁXIMO POR 4 s', 2); this.audio.hitConfirm(true); }
+      this.hud.streak(p.streak); }
     if (victim === this.player) { this.stats.recordDeath(); this.player.scoped = false; this.deathCam = { t: 0, killer: killer || victim }; this.closeBuyMenu(); }
     // bomba e armas caem no chão
     if (victim.hasBomb) this.bomb.drop(victim);
@@ -832,6 +839,14 @@ export class Game {
       } else if (this.takedown) { /* animação de execução em andamento */
       } else if (w.isMelee && pressed && !frozen && this.backstabTarget(p)) { this.startTakedown(p, this.backstabTarget(p));
       } else if (fireHeld) { if (this.fireWeapon(p, pressed)) { p.inspectT = 0; if (p.weapon.def.category === 'sniper') setTimeout(() => { p.scoped = false; }, 80); } }
+      // nível da sequência (0–5); a fúria da faca põe no máximo por 4 s. Afeta recarga, recuo, precisão e velocidade
+      if (p.furyT > 0) p.furyT = Math.max(0, p.furyT - dt);
+      p.streakLevel = p.furyT > 0 ? 5 : (p.streak || 0);
+      for (const k of [1, 2]) if (p.inventory[k]) p.inventory[k].rateMul = 1 + 0.16 * p.streakLevel;
+      // carregador vazio cai no chão do mundo durante a recarga
+      if (p.magDropEvent) { const mm = p.magDropEvent; p.magDropEvent = null; const v = new THREE.Vector3(); mm.mag.getWorldPosition(v); this.camera.localToWorld(v);
+        const c = mm.mag.clone(true); c.quaternion.copy(this.camera.quaternion); c.updateMatrix(); const fw = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+        this.effects.spawnMesh(c, v.x, v.y, v.z, fw.x * 0.6 + p.vx, -0.5, fw.z * 0.6 + p.vz, 0.04); this.audio.shellTink?.({ x: v.x, y: 0, z: v.z }); }
       this.updatePlayerShadow(dt);
       // cano quente: depois de muitos tiros sai fumaça fina da boca do cano
       if (p.heat > 0) { p.heat = Math.max(0, p.heat - dt * 0.35); if (p.heat > 0.55 && p.weapon.sinceShot > 0.25 && Math.random() < p.heat * 0.35 && !p.weapon.isMelee) { const mw = this.muzzleWorld(p); this.effects.barrelSmoke(mw.x, mw.y, mw.z, p.heat); } }
@@ -855,7 +870,7 @@ export class Game {
       const m = b.model;
       if (b.alive) {
         m.root.position.set(b.x, b.y, b.z); m.root.rotation.y = b.yaw;
-        m.animate(dt, { speed: Math.hypot(b.vx, b.vz), aimPitch: b.pitch, crouch: Math.max(0, Math.min(1, (1.8 - b.height) / 0.6)), reload: b.weapon.reloading > 0 ? 1 - b.weapon.reloading / b.weapon.def.reloadTime : -1 });
+        m.animate(dt, { speed: Math.hypot(b.vx, b.vz), aimPitch: b.pitch, crouch: Math.max(0, Math.min(1, (1.8 - b.height) / 0.6)), reload: b.weapon.reloading > 0 ? 1 - b.weapon.reloading / (b.weapon.reloadTotal || b.weapon.def.reloadTime) : -1 });
         if (m.currentWeapon !== b.weapon.def.id || m.currentSkin !== b.weapon.def.skin) m.setWeapon(b.weapon.def.id, b.weapon.def.skin);
         m.bombPack.visible = !!b.hasBomb;
         if (b.heldBy && this.takedown) { const h = Math.min(1, this.takedown.t / 0.35); m.neck.rotation.x = -0.75 * h; m.spine.rotation.x = -0.25 * h; }

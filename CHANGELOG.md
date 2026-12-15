@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## 0.9.0 — 15/12/2026 — Recuo de verdade, recarga animada, fúria e dano na tela
+- **Recuo:** todas as armas chutam 1,7x mais, com variação aleatória por tiro, mais do recuo vai para a mira e a tela
+  treme; o K-47 ficou bem mais forte (padrão 2x vertical e 2,6x lateral). Escopetas e snipers dão tranco maior.
+- **Recarga 15% mais rápida e animada em etapas:** a arma inclina, o carregador sai e cai no chão de verdade (fica no
+  mapa), a mão esquerda vai ao colete e traz outro, encaixa com um tapa, puxa a alavanca/ferrolho e volta. Pistola:
+  ferrolho fica aberto, carregador novo, ferrolho fecha. Escopeta: a mão traz cada cartucho e empurra na janela.
+- **Sequência de kills (até 5):** cada kill dá recarga +16%, recuo −17%, precisão +12% e velocidade +7% por nível
+  (no máximo: recarga 1,8x, quase sem recuo, +35% de velocidade).
+- **Fúria da faca:** matar na faca (ou execução) põe tudo no máximo por 4 s.
+- **Tomar tiro:** a mira dá um tranco, a tela inclina e treme, respingos e gotas de sangue escorrendo na tela e a visão
+  fica embaçada e sem cor; com pouca vida o embaçado e o sangue nas bordas ficam.
+
 ## 0.8.0 — 15/12/2026 — Red dot de pistola e tipos de munição
 - **Red Dot de pistola ($150, categoria Miras):** janela inclinada montada no ferrolho (anda junto no tiro), lente e
   ponto vermelho; mirando com o botão direito a pistola alinha pelo red dot.

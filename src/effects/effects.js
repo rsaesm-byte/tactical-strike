@@ -441,6 +441,13 @@ export class EffectsManager {
     if (this.gibs.length > this.gibCap) this.gibs.shift().m.removeFromParent();
   }
 
+  // objeto qualquer caindo com física (carregador vazio da recarga)
+  spawnMesh(obj, x, y, z, vx, vy, vz, size = 0.04) {
+    this.initGibs(); obj.position.set(x, y, z); obj.traverse((o) => { if (o.isMesh) o.castShadow = true; }); this.scene.add(obj);
+    this.gibs.push({ m: obj, kind: 'obj', v: new THREE.Vector3(vx, vy, vz), w: new THREE.Vector3((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8), life: 15, r: size, trail: 0 });
+    if (this.gibs.length > this.gibCap) this.gibs.shift().m.removeFromParent();
+  }
+
   updateGibs(dt) {
     if (!this.gibs) return;
     for (let i = this.gibs.length - 1; i >= 0; i--) {
@@ -456,7 +463,7 @@ export class EffectsManager {
       if (g.m.position.y < floor) {
         g.m.position.y = floor;
         if (g.v.y < -1.2) { // quica e deixa mancha
-          if (this.blood >= 0.7 && Math.random() < 0.6) this.addDecal('blood', g.m.position.x, 0, g.m.position.z, 0, 1, 0, 0.25 + Math.random() * 0.3);
+          if (g.kind !== 'obj' && this.blood >= 0.7 && Math.random() < 0.6) this.addDecal('blood', g.m.position.x, 0, g.m.position.z, 0, 1, 0, 0.25 + Math.random() * 0.3);
           g.v.y *= g.kind === 'brain' ? -0.15 : -0.35; g.v.x *= 0.55; g.v.z *= 0.55; g.w.multiplyScalar(0.5);
           if (g.kind === 'brain') g.m.scale.y *= 0.85; // amassa ao cair
         } else { g.v.set(0, 0, 0); g.rest = true; if (g.kind === 'skull') g.m.rotation.x = Math.round(g.m.rotation.x / Math.PI) * Math.PI; }

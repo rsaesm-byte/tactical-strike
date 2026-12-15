@@ -32,14 +32,24 @@ export class Player extends Actor {
     if (id === 'tknife') { w.group.rotation.set(-0.3, 0.2, Math.PI / 2); }
     if (isNade) w.group.add(w.muzzle, w.eject);
     const arms = buildArms(isNade ? 'grenade' : id, this.team);
-    flattenMerge(w.group, new Set([w.mag, w.slide, w.handles, w.draw].filter(Boolean))); flattenMerge(arms);
+    flattenMerge(w.group, new Set([w.mag, w.slide, w.handles, w.draw].filter(Boolean)));
+    const armL = arms.getObjectByName('armL'); flattenMerge(arms, new Set([armL].filter(Boolean)));
+    // recarga detalhada: guarda pose base da mão esquerda e do carregador; cartucho na mão (escopetas)
+    const rig = {};
+    if (armL) { rig.armL = armL; rig.armLPos = armL.position.clone(); flattenMerge(armL); }
+    if (w.mag) { rig.magPos = w.mag.position.clone(); rig.magRot = w.mag.rotation.clone(); const bb = new THREE.Box3().setFromObject(w.mag); rig.magBottom = new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.min.y, (bb.min.z + bb.max.z) / 2); }
+    if (armL && WEAPONS[id]?.perShellReload) {
+      const shell = new THREE.Group(); shell.add(new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.055, 12), new THREE.MeshStandardMaterial({ color: 0xa31d1d, roughness: 0.5 })));
+      const brass = new THREE.Mesh(new THREE.CylinderGeometry(0.0102, 0.0102, 0.014, 12), new THREE.MeshStandardMaterial({ color: 0xc8a04a, metalness: 0.9, roughness: 0.3 })); brass.position.y = -0.03; shell.add(brass);
+      shell.position.set(0.01, -0.005, -0.03); shell.rotation.x = Math.PI / 2; armL.add(shell); rig.handShell = shell; shell.visible = false;
+    }
     const g = new THREE.Group(); g.add(w.group, arms);
     g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
     // clarão do cano (sprite + luz)
     const cat = WEAPONS[id]?.category;
     const flash = makeMuzzleFlash(this.fxTex, cat === 'sniper' ? 2.6 : cat === 'pistol' ? 1.4 : cat === 'shotgun' ? 2.6 : cat === 'smg' ? 1.7 : 2.1); w.muzzle.add(flash);
     const light = new THREE.PointLight(0xffb060, 0, 2.5, 1.6); light.position.set(0, 0.02, 0.05); w.muzzle.add(light);
-    this.models[key] = { root: g, ...w, flash, light };
+    this.models[key] = { root: g, ...w, flash, light, ...rig };
     g.visible = false; this.viewRoot.add(g);
     return this.models[key];
   }
@@ -66,7 +76,7 @@ export class Player extends Actor {
     let speed = (this.crouching ? PLAYER.crouchSpeed : quiet ? PLAYER.quietSpeed : PLAYER.walkSpeed) * w.moveSpeed;
     if (this.scoped && w.scope) speed *= w.scope.moveMult;
     speed *= 1 - 0.25 * (this.adsT || 0); // mirando: anda mais devagar
-    speed *= 1 + 0.05 * (this.streak || 0); // sequência de kills: +5% de velocidade por kill (máx. 5)
+    speed *= 1 + 0.07 * (this.streakLevel || 0); // sequência de kills: +7% de velocidade por nível (máx. +35%)
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
     const tvx = (fx * a.y + rx * a.x) * speed, tvz = (fz * a.y + rz * a.x) * speed;
     const accel = this.onGround ? (a.x || a.y ? PLAYER.accelGround : PLAYER.decelGround) : PLAYER.accelAir;
@@ -123,8 +133,8 @@ export class Player extends Actor {
     const rec = this.weapon.def.recoil?.recover ?? 6;
     const take = Math.min(1, dt * 20);
     const dp = this.recoilPitch * take, dy = this.recoilYaw * take;
-    this.pitch += dp * 0.55; this.yaw += dy * 0.55; this.recoilPitch -= dp; this.recoilYaw -= dy;
-    this.visualKick = (this.visualKick || 0) + dp * 0.45; this.visualKick *= Math.exp(-dt * rec);
+    this.pitch += dp * 0.65; this.yaw += dy * 0.65; this.recoilPitch -= dp; this.recoilYaw -= dy;
+    this.visualKick = (this.visualKick || 0) + dp * 0.5; this.visualKick *= Math.exp(-dt * rec);
     this.punch *= Math.exp(-dt * 14);
     this.landKick *= Math.exp(-dt * 7);
     this.shake *= Math.exp(-dt * 6);
@@ -138,7 +148,8 @@ export class Player extends Actor {
     cam.rotation.order = 'YXZ';
     cam.rotation.y = this.yaw + (Math.random() - 0.5) * sh * 0.02;
     cam.rotation.x = this.pitch + this.visualKick + (Math.random() - 0.5) * sh * 0.02;
-    cam.rotation.z = bx * 0.15;
+    this.hurtRoll = (this.hurtRoll || 0) * Math.exp(-dt * 5);
+    cam.rotation.z = bx * 0.15 + this.hurtRoll + (this.kickRoll || 0) * this.punch * 0.006;
     // FOV com mira telescópica
     this.scopeT += ((this.scoped ? 1 : 0) - this.scopeT) * Math.min(1, dt * 14);
     this.adsT = (this.adsT || 0) + ((this.ads ? 1 : 0) - (this.adsT || 0)) * Math.min(1, dt * 13);
@@ -177,15 +188,54 @@ export class Player extends Actor {
     // equipar
     if (w.equipping > 0) { const k = w.equipping / def.equipTime; py -= k * 0.3; rx -= k * 0.6; }
     // recarga: arma inclina, carregador sai e volta
+    let slideReload = 0;
     if (w.reloading > 0) {
-      const k = 1 - w.reloading / def.reloadTime, s = Math.sin(Math.min(1, k * 1.15) * Math.PI);
-      rz += s * 0.5; rx += s * 0.25; py -= s * 0.06;
-      if (m.mag) { m.mag.position.y = (m.magY ??= m.mag.position.y) - (k > 0.15 && k < 0.6 ? Math.min(0.25, (k - 0.15) * 2) : 0); m.mag.visible = !(k > 0.35 && k < 0.55); }
-    } else if (m.mag && m.magY !== undefined) { m.mag.position.y = m.magY; m.mag.visible = true; }
+      const T = w.reloadTotal || def.reloadTime, k = 1 - w.reloading / T;
+      const E = (a, b) => { const x = Math.min(1, Math.max(0, (k - a) / (b - a))); return x * x * (3 - 2 * x); };
+      if (def.perShellReload) {
+        // escopeta: arma de lado, mão esquerda pega o cartucho e empurra na janela de carga
+        rz += 0.38; rx += 0.12; py -= 0.035; px -= 0.02;
+        const push = E(0.45, 0.75) * (1 - E(0.8, 1)), fetch = 1 - E(0.1, 0.45);
+        if (m.armL) m.armL.position.set(m.armLPos.x + 0.015, m.armLPos.y - 0.035 - fetch * 0.12, m.armLPos.z + 0.17 + fetch * 0.06 - push * 0.03);
+        if (m.handShell) m.handShell.visible = k < 0.72;
+        py += Math.max(0, 1 - Math.abs(k - 0.72) / 0.05) * 0.006;
+        this.magOut = false;
+      } else {
+        const pistol = cat === 'pistol';
+        // 1) inclina a arma  2) solta o carregador  3) busca outro  4) encaixa com tapa  5) puxa o ferrolho/alavanca  6) volta
+        const tilt = E(0, 0.12) * (1 - E(0.86, 1));
+        rz += tilt * (pistol ? 0.3 : 0.55); rx += tilt * 0.2; py -= tilt * 0.045; px -= tilt * 0.02;
+        const slap = Math.max(0, 1 - Math.abs(k - 0.62) / 0.035); py += slap * 0.014; rx -= slap * 0.07;
+        const ch = E(0.68, 0.73) * (1 - E(0.79, 0.85)); rz -= ch * (pistol ? 0.15 : 0.45); ry += ch * 0.18; py += ch * 0.02;
+        slideReload = pistol ? (k > 0.1 && k < 0.76 && w.mag === 0 ? 0.03 : 0) : ch * 0.05;
+        if (m.mag) {
+          const out = E(0.1, 0.3), inn = E(0.36, 0.6), newMag = k >= 0.33;
+          if (!newMag) { m.mag.position.set(m.magPos.x, m.magPos.y - out * 0.38, m.magPos.z + out * 0.05); m.mag.rotation.set(m.magRot.x + out * 0.5, m.magRot.y, m.magRot.z + out * 0.3); }
+          else { m.mag.position.set(m.magPos.x, m.magPos.y - (1 - inn) * 0.3, m.magPos.z + (1 - inn) * 0.04); m.mag.rotation.set(m.magRot.x - (1 - inn) * 0.25, m.magRot.y, m.magRot.z); }
+          m.mag.visible = k < 0.29 || newMag;
+          if (k >= 0.12 && !this.magOut) { this.magOut = true; this.magDropEvent = m; } // cai no chão de verdade
+          if (m.armL) {
+            // mão esquerda acompanha o carregador (segura por baixo) e depois vai na alavanca/ferrolho
+            const grab = new THREE.Vector3(m.mag.position.x - m.magPos.x + m.magBottom.x, m.mag.position.y - m.magPos.y + m.magBottom.y - 0.02, m.mag.position.z - m.magPos.z + m.magBottom.z + 0.02);
+            const charge = pistol ? new THREE.Vector3(0.0, 0.075, 0.05) : new THREE.Vector3(0.035, 0.07, 0.06);
+            const toGrab = E(0.0, 0.1) * (1 - E(0.64, 0.69)), toCharge = E(0.64, 0.7) * (1 - E(0.82, 0.92));
+            const H = m.armLPos.clone().lerp(grab, toGrab);
+            if (toCharge > 0) H.lerp(charge.clone().add(new THREE.Vector3(0, 0, ch * 0.05)), toCharge);
+            if (k > 0.26 && k < 0.36) H.y -= Math.sin((k - 0.26) / 0.1 * Math.PI) * 0.12; // vai até o bolso do colete
+            m.armL.position.copy(H);
+          }
+        }
+      }
+    } else {
+      this.magOut = false;
+      if (m.mag && m.magPos) { m.mag.position.copy(m.magPos); m.mag.rotation.copy(m.magRot); m.mag.visible = true; }
+      if (m.armL) m.armL.position.lerp(m.armLPos, Math.min(1, dt * 18));
+      if (m.handShell) m.handShell.visible = false;
+    }
     // ferrolho da pistola
     if (m.draw) { m.draw.visible = w.mag > 0 && !(w.reloading > 0); m.draw.userData.set(this.bowDraw || 0); pz += (this.bowDraw || 0) * 0.04; }
     if (def.id === 'gl' && m.mag) m.mag.rotation.z += ((def.magSize - w.mag) * Math.PI / 3 - m.mag.rotation.z) * Math.min(1, dt * 14);
-    if (m.slide) m.slide.position.z = Math.max(0, 1 - w.sinceShot * 18) * 0.03 + (w.mag === 0 && cat === 'pistol' ? 0.03 : 0);
+    if (m.slide) m.slide.position.z = Math.max(Math.max(0, 1 - w.sinceShot * 18) * 0.03 + (w.mag === 0 && cat === 'pistol' && !(w.reloading > 0) ? 0.03 : 0), slideReload);
     if (m.pump) m.pump.position.z = -0.36 + (w.sinceShot > 0.2 && w.sinceShot < 0.7 ? Math.sin((w.sinceShot - 0.2) / 0.5 * Math.PI) * 0.09 : 0);
     // faca de arremesso: braço vai à frente no lançamento
     if (cat === 'throwknife') { const k = Math.max(0, 1 - w.sinceShot / 0.35); pz -= Math.sin(k * Math.PI) * 0.22; rx += Math.sin(k * Math.PI) * 0.6; m.group.visible = w.sinceShot > 0.2 && w.mag > 0; }
