@@ -1,5 +1,8 @@
 # Relatório de testes — 15/12/2026
 
+## Rodada v0.2.1 (botão Atualizar)
+- `tests/browser_features.py`: **13/13** — novo teste `botao_atualizar`: mostra "atualizada" sem versão nova; com `version.json` simulado (9.9.9) destaca o botão e, ao clicar, recarrega em `?v=9.9.9`. Sem erros de console.
+
 ## Rodada v0.2.0 (armas, efeitos e personagens)
 - `npm test`: **17/17** · `tests/browser_features.py`: **12/12** · fumaça: sem erros de console, carregamento 3,5 s.
 - Partidas só de bots (`tests/ai_soak.py`): 1x7 → 0–5 · 3x3 → 3–5 · 7x7 → 5–0 · 5x2 → 5–0; todas terminaram, nenhum bot fora do mapa.

@@ -78,6 +78,17 @@ with sync_playwright() as p:
       g.renderer.info.autoReset = false; g.renderer.info.reset(); g.render(true); const inf = { ...g.renderer.info.render }; g.renderer.info.autoReset = true;
       return { updateMsPerFrame: +upd.toFixed(3), drawCalls: inf.calls, triangles: inf.triangles, actors: g.actors.length }; }''')
     check('cpu_update_7v7_abaixo_de_4ms', perf['updateMsPerFrame'] < 4, perf)
+    # --- botão Atualizar: sem versão nova e com versão nova (version.json simulado) ---
+    pg.evaluate('window.__TS.externalStepping = false'); pg.goto('http://127.0.0.1:8768/index.html'); pg.wait_for_selector('#menu.show', timeout=120000)
+    pg.wait_for_function('document.getElementById("update-status").textContent.length > 0', timeout=15000)
+    st1 = pg.text_content('#update-status')
+    pg.route('**/version.json*', lambda route: route.fulfill(status=200, content_type='application/json', body='{"version":"9.9.9","files":["style.css","src/main.js"]}'))
+    pg.goto('http://127.0.0.1:8768/index.html'); pg.wait_for_selector('#menu.show', timeout=120000)
+    pg.wait_for_function('document.getElementById("update-status").textContent.includes("9.9.9")', timeout=15000)
+    st2 = pg.text_content('#update-status'); highlighted = pg.eval_on_selector('#btn-update', 'b => b.classList.contains("new")')
+    with pg.expect_navigation(timeout=30000): pg.click('#btn-update')
+    check('botao_atualizar', 'atualizada' in st1 and '9.9.9' in st2 and highlighted and 'v=9.9.9' in pg.url, {'antes': st1, 'nova': st2, 'url': pg.url})
+    pg.unroute('**/version.json*')
     ctx.close()
     # --- celular (emulação de toque, paisagem) ---
     m = b.new_context(viewport={'width': 844, 'height': 390}, is_mobile=True, has_touch=True, device_scale_factor=2)

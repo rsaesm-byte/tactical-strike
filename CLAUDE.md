@@ -46,5 +46,10 @@ objetos de dados em `src/core/config.js`; cenas (.tscn) → módulos ES que cons
 - `python3 tests/browser_smoke.py` e `python3 tests/ai_soak.py` — fumaça e partidas longas da IA.
 - `python3 tools/screenshot.py` — capturas para revisão visual.
 
+## Publicar nova versão
+1. Aumentar `VERSION` em `src/core/updater.js` (e `package.json`, CHANGELOG).
+2. `python3 tools/make_version.py` (gera `version.json`).
+3. Commit + push em `main` → GitHub Pages (rsaesm-byte/tactical-strike). O botão Atualizar avisa os jogadores.
+
 ## Critérios de qualidade
 Jogabilidade > estabilidade > IA > performance > imersão > gráficos > som > interface > conteúdo > expansão.

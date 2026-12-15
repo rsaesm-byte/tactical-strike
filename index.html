@@ -27,7 +27,7 @@
   <div class="menu-bg"></div>
   <div class="menu-left">
     <div class="logo small"><span>TACTICAL</span> STRIKE</div>
-    <div class="tag">FPS tático offline · v0.2</div>
+    <div class="tag">FPS tático offline · v<span id="ver"></span></div>
     <nav id="menu-nav">
       <button data-panel="play" class="primary">Jogar</button>
       <button data-panel="settings">Configurações</button>
@@ -35,6 +35,7 @@
       <button data-panel="controls">Controles</button>
       <button data-panel="credits">Créditos</button>
     </nav>
+    <div class="update-box"><button id="btn-update">⟳ Atualizar jogo</button><small id="update-status"></small></div>
     <div class="profile" id="profile-line"></div>
   </div>
   <div class="menu-right">
@@ -162,7 +163,7 @@
 
 <!-- Pausa / Fim -->
 <div id="pause" class="overlay"><div class="box"><h2>Pausado</h2>
-  <button id="btn-resume" class="primary">Continuar</button><button id="btn-pause-settings">Configurações</button><button id="btn-quit">Sair para o menu</button></div></div>
+  <button id="btn-resume" class="primary">Continuar</button><button id="btn-pause-settings">Configurações</button><button id="btn-update-pause">⟳ Atualizar jogo</button><button id="btn-quit">Sair para o menu</button></div></div>
 <div id="match-end" class="overlay"><div class="box wide"><h2 id="end-title"></h2><div id="end-score"></div><div id="end-board"></div>
   <button id="btn-again" class="primary">Jogar de novo</button><button id="btn-end-menu">Menu principal</button></div></div>
 <div id="rotate-hint">Gire o celular na horizontal para jogar</div>

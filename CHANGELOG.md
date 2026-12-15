@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 0.2.1 — 15/12/2026 — Botão Atualizar
+- Botão "⟳ Atualizar jogo" no menu principal e na pausa: compara com `version.json` publicado, avisa quando há
+  versão nova (botão destacado) e baixa de novo todos os arquivos ignorando o cache antes de recarregar.
+- Verificação automática ao abrir o jogo, ao voltar ao menu e a cada 5 minutos fora da partida.
+- `tools/make_version.py` gera `version.json`; versão definida em `src/core/updater.js`.
+
 ## 0.2.0 — 15/12/2026 — Armas, efeitos de tiro e personagens
 - Armas: modelos novos com perfis extrudados e bisel (receptor, guarda-mão com rasgos, carregador curvo,
   mira holográfica, lanterna, coronha thumbhole, luneta torneada, bipé), texturas de rugosidade.

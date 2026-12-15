@@ -5,6 +5,7 @@ import { Input } from './player/input.js';
 import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 import { Game } from './core/game.js';
+import { VERSION, checkForUpdate, applyUpdate } from './core/updater.js';
 
 const $ = (id) => document.getElementById(id);
 const store = (() => { try { localStorage.setItem('__t', '1'); localStorage.removeItem('__t'); return localStorage; } catch { return null; } })();
@@ -48,7 +49,7 @@ function toMenu() {
   hud.show(false); $('touch').classList.add('hidden'); $('pause').classList.remove('show'); $('match-end').classList.remove('show');
   document.body.classList.remove('playing');
   if (document.pointerLockElement) document.exitPointerLock();
-  menu.show(true);
+  menu.show(true); refreshUpdateStatus();
 }
 
 let pausedAt = 0;
@@ -96,12 +97,30 @@ input.bindTouchUI($('touch'), {
 
 function tryFullscreen() { const el = document.documentElement; try { (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el).catch?.(() => {}); screen.orientation?.lock?.('landscape').catch(() => {}); } catch { /* opcional */ } }
 
+// ---------- Atualizar jogo ----------
+$('ver').textContent = VERSION;
+async function refreshUpdateStatus() {
+  const st = $('update-status'), btn = $('btn-update');
+  const r = await checkForUpdate();
+  if (!r.ok) { st.textContent = `Versão ${VERSION}`; st.className = ''; btn.classList.remove('new'); return; }
+  if (r.newer) { st.textContent = `Nova versão ${r.latest} disponível`; st.className = 'new'; btn.classList.add('new'); }
+  else { st.textContent = `Versão ${VERSION} · atualizada`; st.className = ''; btn.classList.remove('new'); }
+}
+async function doUpdate(btn) {
+  btn.disabled = true; const st = $('update-status');
+  await applyUpdate((n, total) => { const t = `Baixando… ${Math.round(n / total * 100)}%`; btn.textContent = t; st.textContent = t; });
+}
+$('btn-update').addEventListener('click', (e) => doUpdate(e.currentTarget));
+$('btn-update-pause').addEventListener('click', (e) => doUpdate(e.currentTarget));
+setInterval(() => { if (!game.running) refreshUpdateStatus(); }, 5 * 60 * 1000);
+
 // carregamento
 (async () => {
   try {
     await game.init((p, text) => { $('load-fill').style.width = (p * 100) + '%'; $('load-text').textContent = text; });
     $('loading').classList.remove('show');
     menu.show(true);
+    refreshUpdateStatus();
   } catch (err) {
     console.error(err);
     $('load-text').textContent = 'Erro ao iniciar: ' + err.message + ' — verifique se o navegador suporta WebGL.';

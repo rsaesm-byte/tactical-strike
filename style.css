@@ -157,3 +157,12 @@ body.touch #bottom-left { left: 50%; transform: translateX(-108%); bottom: 6px; 
 body.touch #bottom-right { right: auto; left: 50%; transform: translateX(4%); bottom: 6px; }
 body.touch #minimap { top: 8px; left: 8px; }
 body.touch #killfeed { top: 56px; }
+/* atualizar */
+.update-box { margin-top: 18px; display: flex; flex-direction: column; gap: 6px; }
+#btn-update { align-self: flex-start; background: #1c2024; border: 1px solid #343a40; color: #d8d3c6; padding: 9px 14px; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; min-height: 40px; }
+#btn-update:hover { border-color: var(--accent); }
+#btn-update.new { background: var(--accent); color: #17130a; border-color: var(--accent); animation: pulse 1.6s infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(224,166,58,.25); } }
+#update-status { color: var(--muted); font-size: 12px; } #update-status.new { color: var(--accent); }
+@media (max-width: 820px), (max-height: 520px) { .update-box { flex-direction: row; align-items: center; margin-top: 8px; } }
+@media (prefers-reduced-motion: reduce) { #btn-update.new { animation: none; } }

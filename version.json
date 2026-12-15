@@ -1,0 +1,32 @@
+{
+ "version": "0.2.1",
+ "files": [
+  "src/ai/bot.js",
+  "src/ai/character_model.js",
+  "src/ai/navgrid.js",
+  "src/audio/audio.js",
+  "src/combat/actor.js",
+  "src/combat/damage.js",
+  "src/core/config.js",
+  "src/core/game.js",
+  "src/core/merge.js",
+  "src/core/round_manager.js",
+  "src/core/updater.js",
+  "src/core/world.js",
+  "src/effects/effects.js",
+  "src/main.js",
+  "src/maps/desert_compound.js",
+  "src/maps/map_builder.js",
+  "src/maps/textures.js",
+  "src/player/input.js",
+  "src/player/player.js",
+  "src/settings/settings.js",
+  "src/ui/hud.js",
+  "src/ui/menu.js",
+  "src/weapons/weapon_models.js",
+  "src/weapons/weapon_state.js",
+  "style.css",
+  "vendor/BufferGeometryUtils.js",
+  "vendor/three.module.js"
+ ]
+}
