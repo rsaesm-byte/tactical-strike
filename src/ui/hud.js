@@ -277,6 +277,7 @@ export class Hud {
     // mira / luneta
     const scoped = p.scoped && p.scopeT > 0.7;
     $('scope').style.display = scoped ? 'block' : 'none'; $('scope').classList.toggle('dot', scoped && w.def.scope?.overlay === 'dot');
+    $('crosshair').classList.toggle('locked', !!game.autoAim);
     $('crosshair').style.display = scoped || (p.adsT || 0) > 0.4 || !p.alive || (w.def.category === 'sniper') || (game.buyMenu?.isOpen) ? 'none' : 'block';
     const spread = w.currentSpread({ moving: Math.min(1, Math.hypot(p.vx, p.vz) / 5.4), airborne: !p.onGround, crouching: p.crouching, scoped: p.scoped });
     const pxPerRad = innerHeight / 2 / Math.tan(game.camera.fov * Math.PI / 360);

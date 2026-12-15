@@ -176,6 +176,13 @@ with sync_playwright() as p:
         g.startMatch({ map: prev, team: 'atk', mode: 'elim', economy: 'infinite', allies: 0, enemies: 1, diffAlly: 3, diffEnemy: 3, roundsToWin: 3, roundTime: 115, mixed: false, friendlyFire: false }); g.bots[0].update = () => {}; g.debugStep(5);
         out.back = g.mapDef.id; return out; }''')
     check('mapa_rio_carrega_e_navega', rio['map'] == 'rio' and all(rio['paths']) and rio['back'] != 'rio', rio)
+    af = pg.evaluate('''() => { const g = window.__TS, p = g.player; for (let n = 0; n < 3000 && g.rounds.phase !== 'live'; n++) g.debugStep(1);
+        const e = g.bots[0]; e.update = () => {}; e.alive = true; e.health = 100; e.armor = 0; e.model.reset(); g.playerBuy('k47'); p.switchTo(1); p.weapon.equipping = 0;
+        p.x = -20; p.z = 0; p.y = 0; p.yaw = -Math.PI / 2; e.x = -12; e.z = 0; e.y = 0; p.pitch = Math.atan2(1.3 - p.eyeY, 8); g.debugStep(2);
+        g.settings.set('autoFire', 'on'); const m0 = p.weapon.mag; for (let k = 0; k < 40; k++) g.debugStep(1); const fired = m0 - p.weapon.mag, killed = !e.alive || e.health < 100;
+        g.settings.set('autoFire', 'off'); for (let n = 0; n < 3000 && g.rounds.phase !== 'live'; n++) g.debugStep(1); e.alive = true; e.health = 100; e.model.reset(); e.x = -12; e.z = 0; p.x = -20; p.z = 0; p.yaw = -Math.PI / 2; p.pitch = Math.atan2(1.3 - p.eyeY, 8); p.weapon.mag = p.weapon.def.magSize; for (let k = 0; k < 40; k++) g.debugStep(1);
+        const firedOff = p.weapon.def.magSize - p.weapon.mag; g.settings.set('autoFire', 'auto'); return { fired, killed, firedOff }; }''')
+    check('tiro_automatico_liga_e_desliga', af['fired'] > 0 and af['killed'] and af['firedOff'] == 0, af)
     pg.evaluate('window.__TS.render(true)'); pg.screenshot(path=f'{OUT}/f_specials.png')
     check('teclas_1pistola_2principal_3faca_5arremesso', nw['k1'] == 'pistol' and nw['k2'] == 'k47' and nw['k3'] == 'knife' and nw['k5'] == 'tknife', nw)
     check('faca_escolhivel_karambit', nw['skin'] == 'karambit', nw['skin'])

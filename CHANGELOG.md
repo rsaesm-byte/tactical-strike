@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## 0.11.0 — 15/12/2026 — Loja em roda 3D e tiro automático no celular
+- **Loja do celular em roda 3D:** anel externo com as categorias (ícones), anel interno com os itens (nome curto + preço,
+  verde = já tem, apagado = sem dinheiro), centro com a prévia 3D girando, dinheiro e botão PRONTO. Abre com animação
+  girando, inclinada em 3D com profundidade e brilho; balança ao comprar e treme se não der (com vibração).
+  - **Um toque compra.** Comprar arma fecha a loja sozinha (opção "Loja do celular fecha sozinha" nas configurações);
+    granadas/equipamentos deixam aberta para comprar vários.
+  - **Fechar fácil:** X vermelho grande, PRONTO no centro, tocar fora da roda ou arrastar para baixo. Botão Recompra.
+- **Tiro automático:** com a mira em cima de um inimigo visível (sem parede/fumaça na frente), a arma atira sozinha
+  depois de 0,09 s de reação; automáticas seguram o gatilho, semiautomáticas atiram no ritmo da arma; a mira fica
+  vermelha quando trava no alvo. Botão AUTO na tela para ligar/desligar na hora e opção em Configurações (Só no
+  celular / Sempre / Desligado). Não vale para granadas, facas de arremesso e arco.
+
 ## 0.10.0 — 15/12/2026 — Mapa Rio de Janeiro (morro e orla)
 - **Novo mapa: Rio de Janeiro** (escolha em Jogar → Mapa; o fundo do menu já mostra o mapa escolhido).
   - **Favela no morro:** casas coloridas descascadas e de tijolo baiano aparente, becos estreitos, escadaria, lajes com

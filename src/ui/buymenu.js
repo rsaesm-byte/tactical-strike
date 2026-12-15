@@ -18,6 +18,8 @@ function stats(def) {
 }
 
 export class BuyMenu {
+  key(n) { return BuyMenuTail.prototype.key.call(this, n); }
+  flash(msg, ok) { return BuyMenuTail.prototype.flash.call(this, msg, ok); }
   constructor(game) {
     this.game = game; this.el = $('buy-menu'); this.cat = 0; this.isOpen = false; this.hover = null;
     this.el.innerHTML = `
@@ -86,16 +88,28 @@ export class BuyMenu {
       this.startSpin = () => { if (!this.spinning) { this.spinning = true; requestAnimationFrame(spin); } };
     }
     if (this.obj) this.ps.remove(this.obj);
+    this.obj = previewObject(id); this.ps.add(this.obj); this.startSpin();
+  }
+}
+
+// objeto 3D da prévia (arma, granada, mira, munição, equipamento), centralizado e em escala
+export function previewObject(id) {
+  {
     const info = itemInfo(id); let obj;
     if (info.type === 'weapon') { obj = buildWeaponModel(id).group; }
     else if (info.type === 'optic') { obj = buildOpticModel(info.def.id); }
     else if (info.type === 'ammotype' || id === 'ammo') { obj = buildAmmoModel(info.def?.tracer ?? (info.def?.id === 'ap' ? 0x2b2b2b : info.def?.id === 'hp' ? 0xb07040 : null)); }
     else if (info.type === 'grenade') { obj = buildGrenadeModel(id); obj.scale.setScalar(5); }
+    else if (info.type === 'knifeskin') { obj = buildWeaponModel('knife', { skin: info.def.id }).group; }
+    else if (info.type === 'tknife') { obj = buildWeaponModel('knife').group; }
     else { obj = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 0.15), new THREE.MeshStandardMaterial({ color: id === 'kit' ? 0x2a4a2a : 0x4b4636, roughness: 0.8 })); }
     const box = new THREE.Box3().setFromObject(obj), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
     const pivot = new THREE.Group(); obj.position.sub(c); pivot.add(obj); pivot.scale.setScalar(1.1 / Math.max(s.x, s.y, s.z)); pivot.rotation.set(0.15, 0.9, 0);
-    this.obj = pivot; this.ps.add(pivot); this.startSpin();
+    return pivot;
   }
+}
+
+class BuyMenuTail {
 
   // atalhos: 1..6 categoria; depois 1..n item (estilo menu rápido)
   key(n) {

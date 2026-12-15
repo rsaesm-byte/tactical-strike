@@ -16,6 +16,8 @@ export const DEFAULT_SETTINGS = {
   lastPrimary: 'rifle',
   lastBuy: [],
   knifeSkin: 'tactical',
+  autoFire: 'auto',         // auto (liga só no celular) | on | off
+  buyAutoClose: true,       // loja em roda fecha sozinha ao comprar arma
   lastMatch: null,
 };
 

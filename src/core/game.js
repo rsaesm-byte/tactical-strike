@@ -12,6 +12,7 @@ import { BombSystem, inSite } from './bomb.js';
 import { buildWeaponModel } from '../weapons/weapon_models.js';
 import { flattenMerge } from './merge.js';
 import { BuyMenu } from '../ui/buymenu.js';
+import { RadialBuyMenu } from '../ui/radialbuy.js';
 import { defineDesertCompound } from '../maps/desert_compound.js';
 import { defineRio } from '../maps/rio.js';
 export const MAPS = { desert_compound: { name: 'Desert Compound', define: defineDesertCompound }, rio: { name: 'Rio de Janeiro', define: defineRio } };
@@ -172,7 +173,7 @@ export class Game {
     this.tknives?.reset(); this.tknives = new ThrowKnifeSystem(this);
     this.projectiles?.reset(); this.projectiles = new ProjectileSystem(this);
     this.bomb?.model.removeFromParent(); this.bomb = new BombSystem(this, this.mapDef.sites);
-    this.buyMenu ||= new BuyMenu(this); this.closeBuyMenu();
+    this.buyMenu ||= this.input.isTouch || /[?&]radial=1/.test(location.search) ? new RadialBuyMenu(this) : new BuyMenu(this); this.closeBuyMenu();
     for (const pk of this.pickups) pk.mesh.removeFromParent(); this.pickups = [];
     for (const b of this.bots) this.scene.remove(b.model.root);
     if (this.player) this.viewScene.remove(this.player.viewRoot);
@@ -450,6 +451,22 @@ export class Game {
   blowHead(victim, pos, dir) {
     if (this.effects.blood > 0) { victim.model.explodeHead(dir.x, dir.z); this.effects.headGib(pos.x, pos.y, pos.z, dir, this.world); this.audio.impact('flesh', pos); }
     else victim.model.popHelmet(dir.x, dir.z);
+  }
+
+  autoFireEnabled() { const v = this.settings.data.autoFire; return v === 'on' || (v !== 'off' && this.input.isTouch); }
+  autoFireTarget(p, dt) {
+    const none = { hold: false, press: false }; this.autoAim = null;
+    if (!this.autoFireEnabled() || !p.alive || this.buyOpen || !this.rounds || this.rounds.phase !== 'live') { p.autoT = 0; return none; }
+    const w = p.weapon, c = w?.def.category; if (!w || ['grenade', 'throwknife'].includes(c) || w.def.projectile === 'arrow') return none;
+    const d = this.aimDir(p), ox = p.x, oy = p.eyeY, oz = p.z, range = w.isMelee ? (w.def.range || 2) : Math.min(w.def.range || 120, 120);
+    let best = null, bt = range;
+    for (const e of this.actors) { if (!e.alive || e === p || e.team === p.team) continue; const h = e.rayHit(ox, oy, oz, d.x, d.y, d.z, bt); if (h) { bt = h.t; best = e; } }
+    if (!best) { p.autoT = 0; return none; }
+    const wh = this.world.raycast(ox, oy, oz, d.x, d.y, d.z, bt); if (wh || this.smokeBlocks?.(ox, oy, oz, best.x, best.eyeY, best.z)) { p.autoT = 0; return none; }
+    p.autoT = (p.autoT || 0) + dt; this.autoAim = best;
+    if (p.autoT < 0.09) return none; // tempinho de reação, como um jogador
+    // automáticas seguram o gatilho; semiautomáticas "tocam" o gatilho no ritmo da arma
+    return w.def.auto ? { hold: true, press: p.autoT - dt < 0.09 } : { hold: false, press: w.cooldown <= 0 && !w.busy };
   }
 
   // faca de arremesso: sai da altura dos olhos na direção da mira
@@ -842,8 +859,10 @@ export class Game {
       this.touchScope = false;
       if (p.weapon.busy || !p.weapon.def.scope) p.scoped = false;
       // disparo
-      const fireHeld = (input.mouse.left || input.touch.fire) && !this.buyOpen && !p.planting;
-      const pressed = (input.mouse.leftPressed || input.touch.firePressed) && !this.buyOpen;
+      // tiro automático (celular): mira em cima de um inimigo visível = atira sozinho (pode desligar)
+      const auto = this.autoFireTarget(p, dt);
+      const fireHeld = (input.mouse.left || input.touch.fire || auto.hold) && !this.buyOpen && !p.planting;
+      const pressed = (input.mouse.leftPressed || input.touch.firePressed || auto.press) && !this.buyOpen;
       const w = p.weapon;
       if (w.def.category === 'grenade') {
         // segurar = puxar o pino; soltar = arremessar (esquerdo forte, direito por baixo)

@@ -71,6 +71,8 @@
         <label class="check"><input data-set="headBob" type="checkbox"> Balanço da câmera ao andar</label>
         <label class="check"><input data-set="cameraShake" type="checkbox"> Tremor de câmera</label>
         <label class="check"><input data-set="showFps" type="checkbox"> Mostrar FPS</label>
+        <label>Tiro automático ao mirar no inimigo<select data-set="autoFire"><option value="auto">Só no celular</option><option value="on">Sempre ligado</option><option value="off">Desligado</option></select></label>
+        <label class="check"><input data-set="buyAutoClose" type="checkbox"> Loja do celular fecha sozinha ao comprar arma</label>
       </div>
       <div class="tab" id="s-video">
         <label>Qualidade gráfica<select data-set="graphics"><option value="muito_baixo">Muito baixo</option><option value="baixo">Baixo</option><option value="medio">Médio</option><option value="alto">Alto</option><option value="ultra">Ultra</option></select></label>
@@ -185,6 +187,7 @@
   <button data-act="nade" class="t-btn t-nade">✹</button>
   <button data-act="score" class="t-btn t-score">☰</button>
   <button data-act="pause" class="t-btn t-pause">❚❚</button>
+  <button data-act="autofire" class="t-btn t-auto">AUTO</button>
 </div>
 
 <script type="module" src="src/main.js"></script>

@@ -30,6 +30,7 @@ const menu = new Menu({
   onStart: (cfg) => startMatch(cfg),
   onMapPreview: (id) => { if (game.mapDef) game.loadMap(id); },
   onSettingsChange: (key) => {
+    if (key === 'autoFire') syncAuto();
     if (key === 'bindings' || key === 'all') input.bindings = { ...input.bindings, ...settings.data.bindings };
     game.applyGraphics();
   },
@@ -96,7 +97,11 @@ input.bindTouchUI($('touch'), {
   use: () => { game.touchUse = true; },
   useUp: () => { game.touchUse = false; },
   nade: () => { game.touchNade = true; },
+  // liga/desliga o tiro automático direto na tela de jogo
+  autofire: () => { const on = !game.autoFireEnabled(); settings.set('autoFire', on ? 'on' : 'off'); syncAuto(); game.hud.message('', on ? 'Tiro automático LIGADO' : 'Tiro automático DESLIGADO', 1.2); },
 });
+function syncAuto() { const b = document.querySelector('.t-auto'); if (b) b.classList.toggle('off', !game.autoFireEnabled()); }
+syncAuto();
 
 // Ctrl+W (agachar + andar) fecharia a aba: em tela cheia o Keyboard Lock manda esses atalhos para o jogo.
 // Fora da tela cheia o navegador não permite bloquear; aí o aviso de "sair do site?" evita fechar sem querer.
