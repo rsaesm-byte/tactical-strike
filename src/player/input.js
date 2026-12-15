@@ -5,7 +5,7 @@ export const DEFAULT_BINDINGS = {
   forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD',
   jump: 'Space', crouch: 'ControlLeft', walk: 'ShiftLeft', reload: 'KeyR',
   use: 'KeyE', drop: 'KeyG', buy: 'KeyB', inspect: 'KeyF',
-  slot1: 'Digit1', slot2: 'Digit2', slot3: 'Digit3', slot4: 'Digit4', last: 'KeyQ',
+  slot1: 'Digit1', slot2: 'Digit2', slot3: 'Digit3', slot4: 'Digit4', slot5: 'Digit5', last: 'KeyQ',
   score: 'Tab', pause: 'Escape',
 };
 

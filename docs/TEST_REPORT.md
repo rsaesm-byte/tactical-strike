@@ -1,5 +1,11 @@
 # Relatório de testes — 15/12/2026
 
+## v0.4.0 (15/12/2026)
+- `npm test`: 30/30 passando.
+- `tests/browser_features.py`: 27/27 passando, sem erros no console. Novos: teclas 1–5, faca karambit, faca de arremesso
+  acerta/recupera, cabeça explode no headshot, arco (puxada 100%), besta (4 disparos seguidos), lança-granadas, zoom duplo.
+- Captura visual do headshot (cabeça explodindo + cartoon) revisada.
+
 ## Rodada v0.3.0 (compra, granadas, bomba, headshot)
 - `npm test`: **27/27** (10 novos: arsenal completo, compra/limites, arma substituída cai, economia e bônus de derrota,
   sobreviventes mantêm itens, troca de granadas, compra dos bots, escopeta cartucho a cartucho, regras da bomba, arremesso).

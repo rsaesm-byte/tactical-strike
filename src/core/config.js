@@ -8,6 +8,7 @@ const CAT = {
   shotgun:{ slot: 1, auto: false, pellets: 9, range: 30, falloff: 0.55, headMult: 2.0, armorPen: 0.5, spreadBase: 0.05, spreadMove: 0.02, spreadJump: 0.08, spreadCrouch: 0.9, spreadPerShot: 0.0, spreadRecover: 0.1, maxSpread: 0.05, moveSpeed: 0.9, equipTime: 0.7, killReward: 900, perShellReload: true },
   rifle:  { slot: 1, auto: true, pellets: 1, range: 120, falloff: 0.97, headMult: 4.0, armorPen: 0.78, spreadBase: 0.004, spreadMove: 0.07, spreadJump: 0.18, spreadCrouch: 0.75, spreadPerShot: 0.006, spreadRecover: 0.09, maxSpread: 0.05, moveSpeed: 0.9, equipTime: 0.6, killReward: 300 },
   sniper: { slot: 1, auto: false, pellets: 1, range: 200, falloff: 0.99, headMult: 3.0, armorPen: 0.97, spreadBase: 0.0006, spreadUnscoped: 0.085, spreadMove: 0.11, spreadJump: 0.25, spreadCrouch: 0.8, spreadPerShot: 0.03, spreadRecover: 0.25, maxSpread: 0.15, moveSpeed: 0.82, equipTime: 0.9, killReward: 100 },
+  special:{ slot: 1, auto: false, pellets: 1, range: 200, falloff: 1, headMult: 2.5, armorPen: 0.7, spreadBase: 0.002, spreadMove: 0.03, spreadJump: 0.1, spreadCrouch: 0.8, spreadPerShot: 0.004, spreadRecover: 0.2, maxSpread: 0.03, moveSpeed: 0.92, equipTime: 0.7, killReward: 600 },
   heavy:  { slot: 1, auto: true, pellets: 1, range: 110, falloff: 0.97, headMult: 4.0, armorPen: 0.75, spreadBase: 0.009, spreadMove: 0.09, spreadJump: 0.2, spreadCrouch: 0.6, spreadPerShot: 0.004, spreadRecover: 0.1, maxSpread: 0.06, moveSpeed: 0.78, equipTime: 1.0, killReward: 300 },
 };
 const RIFLE_PATTERN = [
@@ -37,11 +38,27 @@ export const WEAPONS = {
   rifle: W('rifle', 'rifle', { name: 'AR-7 Vanguard', desc: 'Fuzil preciso com mira holográfica', damage: 35, rpm: 600, magSize: 30, reserve: 90, reloadTime: 2.45, recoilPattern: RIFLE_PATTERN, recoil: { pitch: 0.012, yaw: 0.004, recover: 5 }, price: 2900, sound: { base: 380, body: 1.1, crack: 1.0, tail: 0.35, low: 85 }, model: { kind: 'rifle', color: 'fde' } }),
   g3: W('g3', 'rifle', { name: 'G-3 Bastion', desc: 'Fuzil com luneta de 2x', damage: 34, rpm: 600, magSize: 30, reserve: 90, reloadTime: 2.6, spreadBase: 0.003, recoilPattern: scalePattern(0.9), recoil: { pitch: 0.011, yaw: 0.004, recover: 5 }, scope: { fov: 42, moveMult: 0.75, overlay: 'dot' }, price: 3300, sound: { base: 370, body: 1.1, crack: 1.0, tail: 0.35, low: 82 }, model: { kind: 'rifle', color: 'olive', bullpup: true, scope: true } }),
   // ---- snipers ----
-  scout: W('scout', 'sniper', { name: 'S-08 Pardal', desc: 'Sniper leve: atira em movimento e é barata', damage: 88, rpm: 48, magSize: 10, reserve: 90, reloadTime: 2.9, armorPen: 0.85, spreadUnscoped: 0.05, spreadMove: 0.06, moveSpeed: 0.95, recoil: { pitch: 0.04, yaw: 0.01, recover: 4 }, scope: { fov: 25, moveMult: 0.8 }, price: 1700, killReward: 300, sound: { base: 290, body: 1.25, crack: 1.3, tail: 0.5, low: 70 }, model: { kind: 'sniper', color: 'polymer', light: true } }),
-  sniper: W('sniper', 'sniper', { name: 'LR-50 Longbow', desc: 'Sniper pesada: 1 tiro no peito', damage: 112, rpm: 42, magSize: 5, reserve: 20, reloadTime: 3.5, recoil: { pitch: 0.06, yaw: 0.01, recover: 3 }, scope: { fov: 18, moveMult: 0.6 }, price: 4750, sound: { base: 240, body: 1.5, crack: 1.4, tail: 0.6, low: 60 }, model: { kind: 'sniper', color: 'olive' } }),
+  scout: W('scout', 'sniper', { name: 'S-08 Pardal', desc: 'Sniper leve: atira em movimento e é barata', damage: 88, rpm: 48, magSize: 10, reserve: 90, reloadTime: 2.9, armorPen: 0.85, spreadUnscoped: 0.05, spreadMove: 0.06, moveSpeed: 0.95, recoil: { pitch: 0.04, yaw: 0.01, recover: 4 }, scope: { fov: 30, fov2: 12, moveMult: 0.8 }, price: 1700, killReward: 300, sound: { base: 290, body: 1.25, crack: 1.3, tail: 0.5, low: 70 }, model: { kind: 'sniper', color: 'polymer', light: true } }),
+  sniper: W('sniper', 'sniper', { name: 'LR-50 Longbow', desc: 'Sniper pesada: 1 tiro no peito', damage: 112, rpm: 42, magSize: 5, reserve: 20, reloadTime: 3.5, recoil: { pitch: 0.06, yaw: 0.01, recover: 3 }, scope: { fov: 25, fov2: 9, moveMult: 0.6 }, price: 4750, sound: { base: 240, body: 1.5, crack: 1.4, tail: 0.6, low: 60 }, model: { kind: 'sniper', color: 'olive' } }),
+  // ---- especiais (projéteis reais: queda, tempo de voo) ----
+  bow: W('bow', 'special', { name: 'Arco Recurvo Ventania', desc: 'Segure para puxar a corda; silencioso; 1 flecha na cabeça mata', projectile: 'arrow', draw: 0.9, damage: 100, rpm: 70, magSize: 1, reserve: 16, reloadTime: 0.55, speedMin: 22, speedMax: 68, recoil: { pitch: 0.008, yaw: 0, recover: 5 }, moveSpeed: 0.96, price: 1500, silent: true, killReward: 900, sound: null, model: { kind: 'bow' } }),
+  xbow: W('xbow', 'special', { name: 'Besta de Repetição Gralha', desc: 'Besta automática: dispara virotes em sequência', projectile: 'bolt', damage: 48, rpm: 220, auto: true, magSize: 10, reserve: 30, reloadTime: 3.0, speedMax: 58, headMult: 3.0, recoil: { pitch: 0.012, yaw: 0.004, recover: 6 }, price: 2200, silent: true, killReward: 600, sound: null, model: { kind: 'xbow' } }),
+  gl: W('gl', 'special', { name: 'Lança-granadas Trovão', desc: 'Granada explode no impacto (dano em área); 6 tiros', projectile: 'gl', damage: 95, radius: 5.5, rpm: 90, magSize: 6, reserve: 6, reloadTime: 4.2, speedMax: 30, recoil: { pitch: 0.05, yaw: 0.01, recover: 4 }, moveSpeed: 0.85, equipTime: 0.9, price: 4000, killReward: 300, sound: { base: 160, body: 1.6, crack: 0.2, tail: 0.5, low: 50 }, model: { kind: 'gl' } }),
   // ---- metralhadora ----
   lmg: W('lmg', 'heavy', { name: 'M-60 Juggernaut', desc: 'Metralhadora: 100 balas, lenta para recarregar', damage: 32, rpm: 750, magSize: 100, reserve: 200, reloadTime: 5.7, recoilPattern: scalePattern(0.8, 1.6), recoil: { pitch: 0.012, yaw: 0.006, recover: 4 }, price: 5200, sound: { base: 350, body: 1.25, crack: 1.0, tail: 0.45, low: 72 }, model: { kind: 'lmg', color: 'polymer' } }),
 };
+
+// Modelos de faca (tecla 3) — cosméticos: mesmo dano e alcance; escolha livre e salva no perfil.
+export const KNIVES = {
+  tactical: { id: 'tactical', name: 'Faca Tática TS-1', desc: 'Lâmina reta com serrilha, cabo emborrachado' },
+  karambit: { id: 'karambit', name: 'Karambit Garra', desc: 'Lâmina curva em gancho com anel no cabo' },
+  bayonet:  { id: 'bayonet', name: 'Baioneta B-9', desc: 'Lâmina longa com guarda e sulco central' },
+  butterfly:{ id: 'butterfly', name: 'Canivete Borboleta', desc: 'Dois cabos que giram em volta da lâmina' },
+  machete:  { id: 'machete', name: 'Facão Sertão', desc: 'Lâmina larga e comprida, cabo de madeira' },
+};
+
+// Facas de arremesso (tecla 5): projétil com queda; mata com um acerto na cabeça; pode ser recuperada no chão/parede.
+export const THROW_KNIFE = { id: 'tknife', name: 'Facas de arremesso', desc: 'Pacote com 3 facas; 1 acerto mata; recupere-as depois', price: 300, packSize: 3, max: 5, damage: 250, headMult: 1, speed: 26, rpm: 80, killReward: 1500 };
 
 // Granadas (slot 4). maxEach: limite por tipo; o total de granadas é limitado em ECONOMY.maxGrenades.
 export const GRENADES = {
@@ -66,7 +83,9 @@ export const BUY_MENU = [
   { id: 'shotguns', name: 'Escopetas', items: ['shot_s12', 'shot_a8'] },
   { id: 'rifles', name: 'Fuzis', items: ['f2', 'k47', 'rifle', 'g3'] },
   { id: 'snipers', name: 'Snipers e pesadas', items: ['scout', 'sniper', 'lmg'] },
-  { id: 'gear', name: 'Equipamento e granadas', items: ['vest', 'vestHelmet', 'he', 'flash', 'smoke', 'molotov', 'decoy'] },
+  { id: 'specials', name: 'Especiais', items: ['bow', 'xbow', 'gl'] },
+  { id: 'gear', name: 'Equipamento e granadas', items: ['vest', 'vestHelmet', 'he', 'flash', 'smoke', 'molotov', 'decoy', 'tknife', 'ammo'] },
+  { id: 'knives', name: 'Facas (grátis)', items: Object.keys(KNIVES).map((k) => 'knife:' + k) },
 ];
 
 export const ARMOR = { vestPrice: 650, helmetPrice: 350, armorMax: 100, absorb: 0.5 };

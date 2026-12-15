@@ -1,5 +1,5 @@
 {
- "version": "0.3.0",
+ "version": "0.4.0",
  "files": [
   "src/ai/bot.js",
   "src/ai/character_model.js",
@@ -27,6 +27,8 @@
   "src/ui/hud.js",
   "src/ui/menu.js",
   "src/weapons/grenades.js",
+  "src/weapons/projectiles.js",
+  "src/weapons/throwknives.js",
   "src/weapons/weapon_models.js",
   "src/weapons/weapon_state.js",
   "style.css",

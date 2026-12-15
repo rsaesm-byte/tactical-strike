@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## 0.4.0 — 15/12/2026 — Teclas 1–5, facas, arco, besta, lança-granadas e headshot explosivo
+- **Teclas novas:** 1 pistola · 2 arma principal · 3 faca · 4 granadas · 5 facas de arremesso (scroll na mesma ordem).
+- **Facas escolhíveis (grátis):** Tática, Karambit, Baioneta, Canivete Borboleta e Facão — no menu Jogar ou na loja (categoria Facas);
+  a escolha fica salva. Inspecionar (F) faz floreio; o canivete borboleta abre e fecha. Bots usam facas sorteadas.
+- **Facas de arremesso (tecla 5):** pacote de 3 ($300, até 5), voo girando com queda, **1 acerto mata**, cravam na parede
+  e podem ser recuperadas passando por cima. Recompensa $1500.
+- **Categoria Especiais na loja:** Arco Recurvo (segure para puxar a corda, força conforme a puxada, silencioso, não aparece
+  no minimapa), Besta de Repetição (automática, 10 virotes) e Lança-granadas de tambor (6 tiros, explode no impacto, arma após 3 m).
+  Projéteis reais com gravidade e tempo de voo; flechas e virotes cravam nas superfícies.
+- **Headshot fatal:** a cabeça do bot explode (pedaços de pele, carne, osso, cabelo voando, névoa vermelha, respingos na parede
+  e jato de sangue do pescoço). O boneco cartoon do canto agora também tem a cabeça explodindo, com olho, dentes, ossos e sangue.
+  Com sangue desativado, só o capacete voa.
+- **Snipers com zoom duplo:** botão direito 1× zoom, 2× zoom maior, 3× sai (S-08 e LR-50).
+- **Sequência de kills:** cada kill (até 5) dá +5% de velocidade e +9% de precisão (menos recuo); perde ao morrer. Selo no HUD.
+- **Munição:** a reserva enche sozinha no começo de cada round (como no CS2) e há "Munição extra" ($100) na loja.
+- **Ctrl+W:** ao iniciar a partida o jogo entra em tela cheia com o teclado travado (Keyboard Lock), então Ctrl+W vai para o jogo;
+  fora da tela cheia o navegador pergunta antes de fechar a aba.
+
 ## 0.3.0 — 15/12/2026 — Compra estilo CS, granadas, bomba e headshot
 - **Menu de compra (B):** 6 categorias, preços, atributos, prévia 3D girando, recompra, atalhos numéricos e toque.
 - **Arsenal (17 armas):** pistolas (K-17, P-9, M-18 automática, R-50 Magnum), submetralhadoras (U-45, V-9, K-90),

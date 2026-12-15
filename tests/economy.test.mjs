@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Actor } from '../src/combat/actor.js';
 import { EconomyManager, buy, cannotBuy, botShoppingList } from '../src/combat/economy.js';
 import { RoundManager } from '../src/core/round_manager.js';
-import { WEAPONS, GRENADES, BUY_MENU, ECONOMY } from '../src/core/config.js';
+import { WEAPONS, GRENADES, BUY_MENU, ECONOMY, THROW_KNIFE } from '../src/core/config.js';
 import { solveThrowPitch, segPointDist } from '../src/weapons/grenades.js';
 import { WeaponState } from '../src/weapons/weapon_state.js';
 
@@ -12,11 +12,11 @@ const mk = (team = 'atk', money = 800) => { const a = new Actor({ name: 't', tea
 
 test('arsenal: todas as armas do menu existem com preço, dano e som', () => {
   for (const c of BUY_MENU) for (const id of c.items) {
-    if (['vest', 'vestHelmet'].includes(id) || GRENADES[id]) continue;
-    const w = WEAPONS[id]; assert.ok(w, id); assert.ok(w.price > 0 && w.damage > 0 && w.rpm > 0 && w.sound && w.model, id);
+    if (['vest', 'vestHelmet', 'tknife', 'ammo'].includes(id) || GRENADES[id] || id.startsWith('knife:')) continue;
+    const w = WEAPONS[id]; assert.ok(w, id); assert.ok(w.price > 0 && w.damage > 0 && w.rpm > 0 && (w.sound || w.silent) && w.model, id);
   }
   const cats = new Set(Object.values(WEAPONS).map((w) => w.category));
-  for (const c of ['pistol', 'smg', 'shotgun', 'rifle', 'sniper', 'heavy', 'melee']) assert.ok(cats.has(c), c);
+  for (const c of ['pistol', 'smg', 'shotgun', 'rifle', 'sniper', 'heavy', 'melee', 'special']) assert.ok(cats.has(c), c);
 });
 
 test('compra: desconta dinheiro, recusa sem saldo e respeita limites', () => {
@@ -81,4 +81,32 @@ test('bomba: plantada para o relógio; explode, é desarmada ou CT eliminados', 
 test('arremesso: ângulo resolve o alcance e fumaça bloqueia segmento', () => {
   const v = 15, th = solveThrowPitch(15, 0, v); const range = v * v * Math.sin(2 * th) / 9.8; assert.ok(Math.abs(range - 15) < 0.05);
   assert.ok(segPointDist(0, 1, 0, 10, 1, 0, 5, 1, 1) < 1.01);
+});
+
+test('facas: modelo escolhido é grátis e mantém estatísticas; arremesso compra 3 e respeita limite', () => {
+  const a = mk('atk', 800);
+  const r = buy(a, 'knife:karambit'); assert.ok(r.ok); assert.equal(a.money, 800); assert.equal(a.knifeSkin, 'karambit');
+  assert.equal(a.inventory[3].def.skin, 'karambit'); assert.equal(a.inventory[3].def.damage, WEAPONS.knife.damage);
+  assert.equal(cannotBuy(a, 'knife:karambit'), 'Equipada');
+  assert.ok(buy(a, 'tknife').ok); assert.equal(a.throwKnives, 3); assert.equal(a.inventory[5].mag, 3); assert.equal(a.money, 500);
+  a.money = 5000; assert.ok(buy(a, 'tknife').ok); assert.equal(a.throwKnives, 5); assert.equal(cannotBuy(a, 'tknife'), 'Limite de facas');
+  assert.ok(a.inventory[5].tryFire(true)); assert.equal(a.inventory[5].mag, 4);
+  a.alive = false; a.resetForRound(100, 0); assert.equal(a.knifeSkin, 'karambit', 'modelo da faca é mantido'); assert.equal(a.throwKnives, 0);
+});
+
+test('especiais: arco silencioso com puxada, besta automática, lança-granadas com raio', () => {
+  const b = WEAPONS.bow, x = WEAPONS.xbow, g = WEAPONS.gl;
+  assert.ok(b.projectile === 'arrow' && b.silent && b.speedMin < b.speedMax && b.draw > 0 && b.magSize === 1);
+  assert.ok(x.projectile === 'bolt' && x.auto && x.magSize >= 5);
+  assert.ok(g.projectile === 'gl' && g.radius > 3 && g.magSize === 6);
+  assert.ok(BUY_MENU.find((c) => c.id === 'specials').items.length === 3);
+});
+
+test('munição extra enche a reserva; faca de arremesso mata com 1 acerto', async () => {
+  const { Actor } = await import('../src/combat/actor.js');
+  const a = new Actor({ name: 't', team: 'atk' }); a.money = 1000; a.resetForRound(100, 0, true);
+  const pist = a.inventory[2]; pist.reserve = 3;
+  assert.equal(buy(a, 'ammo').ok, true); assert.equal(pist.reserve, pist.def.reserve);
+  assert.ok(buy(a, 'ammo').ok === false);
+  assert.ok(THROW_KNIFE.damage >= 200);
 });

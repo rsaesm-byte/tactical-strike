@@ -1,11 +1,11 @@
 // Menus: painéis do menu principal, configurações (aplicadas e salvas na hora), editor de mira,
 // remapeamento de teclas, estatísticas com gráfico e tela de fim de partida.
-import { DIFFICULTIES, WEAPONS } from '../core/config.js';
+import { DIFFICULTIES, WEAPONS, KNIVES } from '../core/config.js';
 import { DEFAULT_BINDINGS } from '../player/input.js';
 
 const $ = (id) => document.getElementById(id);
 const ACTION_LABELS = { forward: 'Frente', back: 'Trás', left: 'Esquerda', right: 'Direita', jump: 'Pular', crouch: 'Agachar', walk: 'Andar em silêncio',
-  reload: 'Recarregar', inspect: 'Inspecionar', buy: 'Menu de compra', slot4: 'Granadas', use: 'Plantar / desarmar / pegar', drop: 'Soltar arma', slot1: 'Arma primária', slot2: 'Pistola', slot3: 'Faca', last: 'Última arma', score: 'Placar' };
+  reload: 'Recarregar', inspect: 'Inspecionar', buy: 'Menu de compra', slot4: 'Granadas', use: 'Plantar / desarmar / pegar', drop: 'Soltar arma', slot1: 'Pistola', slot2: 'Arma principal', slot3: 'Faca', slot5: 'Facas de arremesso', last: 'Última arma', score: 'Placar' };
 
 export class Menu {
   constructor({ settings, stats, audio, onStart, onSettingsChange }) {
@@ -30,6 +30,9 @@ export class Menu {
 
   bindPlay() {
     for (const sel of ['m-diff-enemy', 'm-diff-ally']) $(sel).innerHTML = DIFFICULTIES.map((d) => `<option value="${d.level}">${d.level} · ${d.name}</option>`).join('');
+    $('m-knife').innerHTML = Object.values(KNIVES).map((k) => `<option value="${k.id}">${k.name}</option>`).join('');
+    $('m-knife').value = this.settings.data.knifeSkin || 'tactical';
+    $('m-knife').addEventListener('change', () => this.settings.set('knifeSkin', $('m-knife').value));
     const last = this.settings.data.lastMatch || {};
     $('m-diff-enemy').value = last.diffEnemy || 3; $('m-diff-ally').value = last.diffAlly || 3;
     if (last.team) $('m-team').value = last.team; if (last.allies !== undefined) $('m-allies').value = last.allies; if (last.enemies) $('m-enemies').value = last.enemies;

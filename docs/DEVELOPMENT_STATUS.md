@@ -1,9 +1,12 @@
 # DEVELOPMENT STATUS
 
-**Versão:** 0.3.0 — compra estilo CS, granadas, modo bomba e headshot · **Data:** 15/12/2026
+**Versão:** 0.4.0 — teclas 1–5, facas, arco/besta/lança-granadas, headshot explosivo, zoom duplo, sequência de kills · **Data:** 15/12/2026
 **Fase atual:** Fases 01–03 concluídas; início parcial da Fase 04 (IA) já entregue.
 
 ## Funcionando de verdade (executado e testado)
+- v0.4.0: teclas 1 pistola/2 principal/3 faca/4 granadas/5 facas de arremesso; 5 facas escolhíveis; facas de arremesso (1 acerto mata, recuperáveis);
+  arco (puxada), besta de repetição e lança-granadas com projéteis reais; cabeça explode no headshot (3D e cartoon);
+  zoom duplo nas snipers; bônus por sequência de kills; munição repõe por round + item na loja; tela cheia com Keyboard Lock (Ctrl+W).
 - Menu principal com partida, configurações, estatísticas, controles, créditos (sem botões falsos).
 - Partida clássica de eliminação contra bots: 0–6 aliados, 1–7 adversários, rounds configuráveis, tempo, fogo amigo.
 - Controlador FPS: andar, andar em silêncio (Shift), agachar, pular, aceleração/desaceleração, controle aéreo, colisão, degraus.

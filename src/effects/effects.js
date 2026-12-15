@@ -303,6 +303,32 @@ export class EffectsManager {
     }
   }
 
+  // cabeça explodindo: pedaços (pele, carne, osso, cabelo) voando para todos os lados + névoa e respingos
+  headGib(x, y, z, dir, world, skin = [0.72, 0.52, 0.4]) {
+    const b = this.blood; if (b <= 0) return;
+    const cols = [skin, [0.45, 0.04, 0.05], [0.6, 0.08, 0.08], [0.88, 0.84, 0.76], [0.12, 0.09, 0.07], [0.3, 0.02, 0.03]];
+    for (let i = 0; i < Math.round(26 * b * Math.max(0.5, this.q)); i++) {
+      const a = Math.random() * Math.PI * 2, s = 2 + Math.random() * 5;
+      this.spawnDebris(x, y, z, Math.cos(a) * s * 0.7 + dir.x * 3, 1.5 + Math.random() * 5, Math.sin(a) * s * 0.7 + dir.z * 3, cols[(Math.random() * cols.length) | 0], 0.5 + Math.random() * 1.4);
+    }
+    for (let i = 0; i < Math.round(40 * b * this.q); i++) {
+      const a = Math.random() * Math.PI * 2, s = 1.5 + Math.random() * 4.5;
+      this.normal.spawn(x, y, z, Math.cos(a) * s, 0.5 + Math.random() * 4, Math.sin(a) * s, { life: 0.7 + Math.random() * 0.6, size: 0.03 + Math.random() * 0.05, gravity: 9.8, color: [0.35 + Math.random() * 0.2, 0.01, 0.02] });
+    }
+    for (let i = 0; i < Math.round(8 * b * this.q); i++)
+      this.smoke.spawn(x, y, z, (Math.random() - 0.5) * 2, 0.2 + Math.random() * 0.6, (Math.random() - 0.5) * 2, { life: 1.1, size: 0.25, sizeEnd: 1.3, gravity: 0.3, drag: 3, color: [0.48, 0.03, 0.03], alpha: 0.8, ground: false, spin: 1 });
+    if (world && b >= 0.35) for (let k = 0; k < 4; k++) {
+      const a = Math.random() * Math.PI * 2, dx = Math.cos(a) * 0.6 + dir.x, dy = -0.2 + Math.random() * 0.4, dz = Math.sin(a) * 0.6 + dir.z, l = Math.hypot(dx, dy, dz);
+      const h = world.raycast(x, y, z, dx / l, dy / l, dz / l, 4); if (h) this.addDecal('blood', h.x, h.y, h.z, h.nx, h.ny, h.nz, 0.5 + Math.random() * 0.7);
+    }
+  }
+
+  // jato de sangue saindo do pescoço (chamado por quadro por ~1,4 s)
+  neckSpurt(p, k) {
+    if (this.blood <= 0 || Math.random() > 0.7) return;
+    for (let i = 0; i < 2; i++) this.normal.spawn(p.x, p.y, p.z, (Math.random() - 0.5) * 1.2, (1.5 + Math.random() * 2.5) * k, (Math.random() - 0.5) * 1.2, { life: 0.6, size: 0.025 + Math.random() * 0.03, gravity: 9.8, color: [0.4, 0.01, 0.02] });
+  }
+
   bloodPool(x, z) { if (this.blood >= 0.7) this.addDecal('blood', x, 0, z, 0, 1, 0, 1.2 + Math.random() * 0.6); }
 
   // traçante que viaja a ~420 m/s com rastro de 2,2 m

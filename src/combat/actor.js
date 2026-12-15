@@ -1,7 +1,7 @@
 // Actor — dados comuns a jogador e bots (vida, colete, inventário, hitboxes).
 import { WEAPONS } from '../core/config.js';
-import { WeaponState, GrenadeWeapon } from '../weapons/weapon_state.js';
-import { GRENADES } from '../core/config.js';
+import { WeaponState, GrenadeWeapon, ThrowKnifeWeapon } from '../weapons/weapon_state.js';
+import { GRENADES, KNIVES, THROW_KNIFE } from '../core/config.js';
 import { raySphere, rayAABB } from '../core/world.js';
 
 let NEXT_ID = 1;
@@ -14,7 +14,7 @@ export class Actor {
     this.onGround = true; this.crouching = false;
     this.kills = 0; this.deaths = 0; this.assists = 0; this.score = 0; this.headshots = 0;
     this.damageBy = new Map();
-    this.money = 800; this.grenades = []; this.grenadeIdx = 0; this.hasKit = false; this.hasBomb = false;
+    this.money = 800; this.grenades = []; this.grenadeIdx = 0; this.hasKit = false; this.hasBomb = false; this.throwKnives = 0; this.knifeSkin = 'tactical';
     this.inventory = null; this.alive = false;
     this.resetForRound(100, 0, true);
   }
@@ -26,12 +26,24 @@ export class Actor {
     this.vx = this.vy = this.vz = 0; this.crouching = false; this.height = this.standHeight;
     this.damageBy.clear(); this.boughtThisRound = [];
     if (!keep) {
-      this.inventory = { 1: null, 2: new WeaponState(WEAPONS.pistol), 3: new WeaponState(WEAPONS.knife), 4: null };
-      this.grenades = []; this.grenadeIdx = 0; this.hasKit = false; this.armor = armor; this.helmet = false;
+      this.inventory = { 1: null, 2: new WeaponState(WEAPONS.pistol), 3: this.makeKnife(), 4: null, 5: null };
+      this.grenades = []; this.grenadeIdx = 0; this.hasKit = false; this.armor = armor; this.helmet = false; this.throwKnives = 0;
     }
+    this.inventory[3] = this.makeKnife(); this.refreshThrowKnives();
     for (const k of [1, 2, 3]) if (this.inventory[k]) { this.inventory[k].reloading = 0; this.inventory[k].equipping = 0; }
+    for (const k of [1, 2]) { const w = this.inventory[k]; if (w && Number.isFinite(w.def.reserve)) w.reserve = w.def.reserve; }
+    if (!keep) this.streak = 0;
     this.refreshGrenadeSlot();
     this.slot = this.inventory[1] ? 1 : 2; this.lastSlot = 3;
+  }
+
+  // faca: modelo escolhido (cosmético) com as mesmas estatísticas
+  makeKnife() { const k = KNIVES[this.knifeSkin] || KNIVES.tactical; return new WeaponState({ ...WEAPONS.knife, name: k.name, skin: k.id }); }
+  setKnifeSkin(id) { if (!KNIVES[id]) return; this.knifeSkin = id; this.inventory[3] = this.makeKnife(); if (this.slot === 3) this.inventory[3].equip(); }
+
+  refreshThrowKnives() {
+    if (this.throwKnives > 0) { if (this.inventory[5]) this.inventory[5].mag = this.throwKnives; else this.inventory[5] = new ThrowKnifeWeapon(THROW_KNIFE, this.throwKnives); }
+    else { this.inventory[5] = null; if (this.slot === 5) this.slot = this.inventory[1] ? 1 : 2; }
   }
 
   refreshGrenadeSlot() {

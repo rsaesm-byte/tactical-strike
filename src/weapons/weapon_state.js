@@ -117,3 +117,20 @@ export class GrenadeWeapon {
   startReload() { return false; }
   update(dt) { this.sinceShot += dt; if (this.equipping > 0) this.equipping = Math.max(0, this.equipping - dt); if (this.throwT > 0) this.throwT = Math.max(0, this.throwT - dt); }
 }
+
+// Facas de arremesso (slot 5): mag = quantidade que o jogador carrega.
+export class ThrowKnifeWeapon {
+  constructor(tk, count) {
+    this.def = { id: 'tknife', name: tk.name, category: 'throwknife', slot: 5, moveSpeed: 1.0, equipTime: 0.3, magSize: tk.max, reloadTime: 0, auto: false, rpm: tk.rpm, tk, damage: tk.damage };
+    this.mag = count; this.reserve = 0; this.cooldown = 0; this.reloading = 0; this.equipping = 0; this.shotsFired = 0; this.sinceShot = 99; this.spread = 0;
+  }
+  get isMelee() { return false; }
+  get busy() { return this.equipping > 0; }
+  equip() { this.equipping = this.def.equipTime; }
+  canFire() { return !this.busy && this.cooldown <= 0 && this.mag > 0; }
+  tryFire(pressed) { if (!pressed || !this.canFire()) return false; this.cooldown = 60 / this.def.rpm; this.mag--; this.sinceShot = 0; return true; }
+  currentSpread() { return 0; }
+  recoilKick() { return { pitch: 0, yaw: 0 }; }
+  startReload() { return false; }
+  update(dt) { this.sinceShot += dt; if (this.cooldown > 0) this.cooldown = Math.max(0, this.cooldown - dt); if (this.equipping > 0) this.equipping = Math.max(0, this.equipping - dt); }
+}

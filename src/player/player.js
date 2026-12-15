@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { Actor } from '../combat/actor.js';
 import { PLAYER } from '../core/config.js';
-import { buildWeaponModel, buildArms, buildGrenadeModel } from '../weapons/weapon_models.js';
+import { buildWeaponModel, buildArms, buildGrenadeModel, buildThrowKnifeModel } from '../weapons/weapon_models.js';
 import { WEAPONS, GRENADES } from '../core/config.js';
 import { makeMuzzleFlash } from '../effects/effects.js';
 import { flattenMerge } from '../core/merge.js';
@@ -20,29 +20,35 @@ export class Player extends Actor {
     this.flashT = 0;
   }
 
-  ensureModel(id) {
-    if (this.models[id]) return this.models[id];
-    const isNade = !!GRENADES[id];
-    const w = isNade ? { group: buildGrenadeModel(id), muzzle: new THREE.Object3D(), eject: new THREE.Object3D(), mag: null, slide: null } : buildWeaponModel(id);
+  scopeFov() { const sc = this.weapon.def.scope; return this.zoomLevel === 2 && sc.fov2 ? sc.fov2 : sc.fov; }
+
+  modelKey(def) { return def.skin ? 'knife:' + def.skin : def.id; }
+
+  ensureModel(id, skin) {
+    const key = skin ? 'knife:' + skin : id;
+    if (this.models[key]) return this.models[key];
+    const isNade = !!GRENADES[id] || id === 'tknife';
+    const w = isNade ? { group: id === 'tknife' ? buildThrowKnifeModel() : buildGrenadeModel(id), muzzle: new THREE.Object3D(), eject: new THREE.Object3D(), mag: null, slide: null } : buildWeaponModel(id, { skin });
+    if (id === 'tknife') { w.group.rotation.set(-0.3, 0.2, Math.PI / 2); }
     if (isNade) w.group.add(w.muzzle, w.eject);
     const arms = buildArms(isNade ? 'grenade' : id, this.team);
-    flattenMerge(w.group, new Set([w.mag, w.slide].filter(Boolean))); flattenMerge(arms);
+    flattenMerge(w.group, new Set([w.mag, w.slide, w.handles, w.draw].filter(Boolean))); flattenMerge(arms);
     const g = new THREE.Group(); g.add(w.group, arms);
     g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
     // clarão do cano (sprite + luz)
     const cat = WEAPONS[id]?.category;
     const flash = makeMuzzleFlash(this.fxTex, cat === 'sniper' ? 2.6 : cat === 'pistol' ? 1.4 : cat === 'shotgun' ? 2.6 : cat === 'smg' ? 1.7 : 2.1); w.muzzle.add(flash);
     const light = new THREE.PointLight(0xffb060, 0, 5, 2); w.muzzle.add(light);
-    this.models[id] = { root: g, ...w, flash, light };
+    this.models[key] = { root: g, ...w, flash, light };
     g.visible = false; this.viewRoot.add(g);
-    return this.models[id];
+    return this.models[key];
   }
 
   setFxTextures(tex) { this.fxTex = tex; }
 
   showWeapon() {
     for (const m of Object.values(this.models)) m.root.visible = false;
-    const m = this.ensureModel(this.weapon.def.id);
+    const m = this.ensureModel(this.weapon.def.id, this.weapon.def.skin);
     m.root.visible = true; this.inspectT = 0; this.scoped = false;
   }
 
@@ -59,6 +65,7 @@ export class Player extends Actor {
     const w = this.weapon.def;
     let speed = (this.crouching ? PLAYER.crouchSpeed : quiet ? PLAYER.quietSpeed : PLAYER.walkSpeed) * w.moveSpeed;
     if (this.scoped && w.scope) speed *= w.scope.moveMult;
+    speed *= 1 + 0.05 * (this.streak || 0); // sequência de kills: +5% de velocidade por kill (máx. 5)
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
     const tvx = (fx * a.y + rx * a.x) * speed, tvz = (fz * a.y + rz * a.x) * speed;
     const accel = this.onGround ? (a.x || a.y ? PLAYER.accelGround : PLAYER.decelGround) : PLAYER.accelAir;
@@ -98,7 +105,7 @@ export class Player extends Actor {
 
   // ---------- Câmera e olhar ----------
   updateLook(dt, input, settings) {
-    const base = 0.0022 * settings.sensitivity * (this.scoped ? this.weapon.def.scope.fov / settings.fov : 1);
+    const base = 0.0022 * settings.sensitivity * (this.scoped ? this.scopeFov() / settings.fov : 1);
     this.yaw -= input.mouse.dx * base;
     this.pitch -= input.mouse.dy * base * (settings.invertY ? -1 : 1);
     const tb = 0.0045 * settings.touchSensitivity * (this.scoped ? 0.3 : 1);
@@ -133,13 +140,13 @@ export class Player extends Actor {
     cam.rotation.z = bx * 0.15;
     // FOV com mira telescópica
     this.scopeT += ((this.scoped ? 1 : 0) - this.scopeT) * Math.min(1, dt * 14);
-    const targetFov = this.scoped && this.weapon.def.scope ? this.weapon.def.scope.fov : settings.fov;
+    const targetFov = this.scoped && this.weapon.def.scope ? this.scopeFov() : settings.fov;
     if (Math.abs(cam.fov - targetFov) > 0.05) { cam.fov += (targetFov - cam.fov) * Math.min(1, dt * 16); cam.updateProjectionMatrix(); }
   }
 
   // ---------- Viewmodel ----------
   updateViewmodel(dt, input, time) {
-    const m = this.models[this.weapon.def.id]; if (!m) return;
+    const m = this.models[this.modelKey(this.weapon.def)]; if (!m) return;
     const w = this.weapon, def = w.def;
     // sway (atraso da arma em relação ao mouse)
     const mdx = input.mouse.dx + input.touch.lookDx * 2, mdy = input.mouse.dy + input.touch.lookDy * 2;
@@ -148,7 +155,7 @@ export class Player extends Actor {
     const bob = this.bobAmt, bt = this.bobT * 0.5 * Math.PI;
     const r = m.root;
     const cat = def.category;
-    const base = { rifle: [0.16, -0.2, -0.52], sniper: [0.16, -0.205, -0.58], pistol: [0.12, -0.15, -0.42], melee: [0.2, -0.2, -0.3], smg: [0.15, -0.19, -0.46], shotgun: [0.16, -0.205, -0.52], heavy: [0.17, -0.22, -0.56], grenade: [0.17, -0.17, -0.36] }[cat] || [0.16, -0.2, -0.52];
+    const base = { rifle: [0.16, -0.2, -0.52], sniper: [0.16, -0.205, -0.58], pistol: [0.12, -0.15, -0.42], melee: [0.2, -0.2, -0.3], smg: [0.15, -0.19, -0.46], shotgun: [0.16, -0.205, -0.52], heavy: [0.17, -0.22, -0.56], grenade: [0.17, -0.17, -0.36], throwknife: [0.17, -0.17, -0.36] }[cat] || [0.16, -0.2, -0.52];
     let px = base[0] + this.swayX + Math.sin(bt) * 0.012 * bob, py = base[1] + this.swayY - Math.abs(Math.cos(bt)) * 0.012 * bob - this.landKick * 0.05;
     let pz = base[2] + this.punch * (cat === 'sniper' || cat === 'shotgun' ? 0.08 : 0.04);
     let rx = this.punch * (cat === 'pistol' ? (def.id === 'magnum' ? 0.5 : 0.3) : cat === 'sniper' || cat === 'shotgun' ? 0.16 : 0.07), ry = 0.045, rz = this.punch * (this.kickRoll || 0) * 0.05;
@@ -172,8 +179,12 @@ export class Player extends Actor {
       if (m.mag) { m.mag.position.y = (m.magY ??= m.mag.position.y) - (k > 0.15 && k < 0.6 ? Math.min(0.25, (k - 0.15) * 2) : 0); m.mag.visible = !(k > 0.35 && k < 0.55); }
     } else if (m.mag && m.magY !== undefined) { m.mag.position.y = m.magY; m.mag.visible = true; }
     // ferrolho da pistola
+    if (m.draw) { m.draw.visible = w.mag > 0 && !(w.reloading > 0); m.draw.userData.set(this.bowDraw || 0); pz += (this.bowDraw || 0) * 0.04; }
+    if (def.id === 'gl' && m.mag) m.mag.rotation.z += ((def.magSize - w.mag) * Math.PI / 3 - m.mag.rotation.z) * Math.min(1, dt * 14);
     if (m.slide) m.slide.position.z = Math.max(0, 1 - w.sinceShot * 18) * 0.03 + (w.mag === 0 && cat === 'pistol' ? 0.03 : 0);
     if (m.pump) m.pump.position.z = -0.36 + (w.sinceShot > 0.2 && w.sinceShot < 0.7 ? Math.sin((w.sinceShot - 0.2) / 0.5 * Math.PI) * 0.09 : 0);
+    // faca de arremesso: braço vai à frente no lançamento
+    if (cat === 'throwknife') { const k = Math.max(0, 1 - w.sinceShot / 0.35); pz -= Math.sin(k * Math.PI) * 0.22; rx += Math.sin(k * Math.PI) * 0.6; m.group.visible = w.sinceShot > 0.2 && w.mag > 0; }
     // granada: puxar o pino (braço recua) e arremessar (braço vai à frente, granada some)
     if (cat === 'grenade') {
       if (w.pinPulled) { pz += 0.12; py += 0.06; rx -= 0.6; px += 0.04; }
@@ -183,7 +194,11 @@ export class Player extends Actor {
     if (this.inspectT > 0) {
       this.inspectT = Math.max(0, this.inspectT - dt);
       const k = 1 - this.inspectT / 2.6, s = Math.sin(k * Math.PI);
-      ry += s * 0.9 * Math.sin(k * Math.PI * 2 + 0.5); rz += s * 0.7; px -= s * 0.05; py += s * 0.03;
+      if (cat === 'melee') {
+        // floreio da faca: gira na mão; canivete borboleta abre e fecha os cabos
+        rz += s * 0.6; px -= s * 0.06; py += s * 0.05; m.group.rotation.z = k * Math.PI * 2 * (def.skin === 'karambit' ? 2 : 1);
+        if (m.handles) m.handles.children.forEach((h) => { h.rotation.z = (h.userData.side || 1) * Math.sin(k * Math.PI * 4) * Math.PI * 0.9; });
+      } else { ry += s * 0.9 * Math.sin(k * Math.PI * 2 + 0.5); rz += s * 0.7; px -= s * 0.05; py += s * 0.03; }
     }
     // mira telescópica: esconde a arma
     r.visible = this.scopeT < 0.7;

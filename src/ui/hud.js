@@ -80,38 +80,68 @@ export class Hud {
   }
 
   // cartoon do headshot: soldadinho do time da vítima levando o tiro, sangue voando, texto
+  // boneco cartoon do canto: leva o tiro e a CABEÇA EXPLODE (pedaços, olho, dentes, osso e sangue voando)
   headshotToon(team) {
     const cv = $('toon'), ctx = cv.getContext('2d'); cv.style.display = 'block';
-    const t0 = performance.now(), dur = 1900, drops = Array.from({ length: 26 }, () => ({ a: -Math.PI * (0.1 + Math.random() * 0.8), v: 2 + Math.random() * 5, r: 3 + Math.random() * 6 }));
+    const t0 = performance.now(), dur = 2300, ct = team === 'def', BOOM = 0.16;
+    const skin = '#e2b48c', R = Math.random;
+    const chunks = Array.from({ length: 22 }, (_, i) => ({ a: -Math.PI * (0.05 + R() * 0.9), v: 3 + R() * 6, r: 5 + R() * 10, rot: R() * 6, spin: (R() - 0.5) * 30,
+      kind: i === 0 ? 'eye' : i === 1 ? 'teeth' : i < 5 ? 'bone' : i < 9 ? 'helm' : i < 15 ? 'skin' : 'meat', pts: Array.from({ length: 6 }, () => 0.6 + R() * 0.5) }));
+    const drops = Array.from({ length: 70 }, () => ({ a: -Math.PI * (0.02 + R() * 0.96), v: 2 + R() * 9, r: 2 + R() * 6 }));
+    const fountain = Array.from({ length: 40 }, (_, i) => ({ d: i / 40 * 0.8, a: -Math.PI / 2 + (R() - 0.5) * 0.7, v: 4 + R() * 4, r: 2 + R() * 4 }));
     cancelAnimationFrame(this.toonRaf);
-    const ct = team === 'def';
+    const blob = (r, pts) => { ctx.beginPath(); pts.forEach((k, i) => { const a = i / pts.length * Math.PI * 2; ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r * k, Math.sin(a) * r * k); }); ctx.closePath(); ctx.fill(); };
     const draw = (now) => {
       const t = (now - t0) / dur; if (t >= 1) { cv.style.display = 'none'; return; }
       const W = 300, H = 300; ctx.clearRect(0, 0, W, H);
-      const pop = Math.min(1, t * 6), wob = Math.sin(t * 40) * (1 - Math.min(1, t * 3)) * 0.25;
-      const alpha = t > 0.8 ? (1 - t) / 0.2 : 1; ctx.globalAlpha = alpha;
-      ctx.save(); ctx.translate(150, 175); ctx.scale(pop, pop); ctx.rotate(wob - Math.min(0.5, t * 2) * 0.6);
-      // corpo
+      const pop = Math.min(1, t * 8), alpha = t > 0.82 ? (1 - t) / 0.18 : 1; ctx.globalAlpha = alpha;
+      const boomed = t >= BOOM, k = Math.max(0, t - BOOM) * 55; // tempo desde a explosão
+      const shake = boomed && k < 8 ? (R() - 0.5) * (8 - k) : 0;
+      ctx.save(); ctx.translate(150 + shake, 185 + shake); ctx.scale(pop, pop); ctx.rotate(boomed ? -Math.min(0.35, k * 0.03) : 0);
+      // corpo (cai para trás depois da explosão)
       ctx.fillStyle = ct ? '#3e5a80' : '#9b8156'; ctx.beginPath(); ctx.ellipse(0, 70, 55, 40, 0, Math.PI, 0); ctx.fill();
       ctx.fillStyle = ct ? '#2a3442' : '#5a4f37'; ctx.fillRect(-35, 40, 70, 34);
-      // cabeça
-      ctx.fillStyle = '#e2b48c'; ctx.beginPath(); ctx.arc(0, 0, 45, 0, 7); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = '#2a1a10'; ctx.stroke();
-      if (ct) { ctx.fillStyle = '#2b3646'; ctx.beginPath(); ctx.arc(0, -8, 47, Math.PI * 1.05, Math.PI * 1.95); ctx.fill(); ctx.fillStyle = '#111'; ctx.fillRect(-30, -12, 60, 12); }
-      else { ctx.fillStyle = '#3b3b33'; ctx.beginPath(); ctx.arc(0, 0, 46, Math.PI * 0.05, Math.PI * 0.95, true); ctx.fill(); ctx.fillStyle = '#e2b48c'; ctx.fillRect(-28, -14, 56, 16); }
-      // olhos em X e boca aberta
-      ctx.strokeStyle = '#111'; ctx.lineWidth = 4;
-      for (const ex of [-15, 15]) { ctx.beginPath(); ctx.moveTo(ex - 6, -12); ctx.lineTo(ex + 6, -2); ctx.moveTo(ex + 6, -12); ctx.lineTo(ex - 6, -2); ctx.stroke(); }
-      ctx.fillStyle = '#5a0a0a'; ctx.beginPath(); ctx.ellipse(0, 20, 10, 12 * (0.6 + Math.sin(t * 30) * 0.3), 0, 0, 7); ctx.fill();
-      // capacete/boné voando
-      ctx.save(); ctx.translate(40 + t * 180, -50 - t * 140 + t * t * 260); ctx.rotate(t * 12);
-      ctx.fillStyle = ct ? '#2b3646' : '#6b5d42'; ctx.beginPath(); ctx.arc(0, 0, 26, Math.PI, 0); ctx.fill(); ctx.restore();
-      // furo e sangue
-      ctx.fillStyle = '#300'; ctx.beginPath(); ctx.arc(-18, -26, 6, 0, 7); ctx.fill();
-      for (const d of drops) { const k = t * 60; const x = -18 + Math.cos(d.a) * d.v * k, y = -26 + Math.sin(d.a) * d.v * k + 0.06 * k * k;
-        ctx.fillStyle = '#c4141a'; ctx.beginPath(); ctx.ellipse(x, y, d.r, d.r * 1.3, d.a, 0, 7); ctx.fill(); }
+      if (!boomed) {
+        // cabeça antes do tiro: inchando de susto
+        const sw = 1 + (t / BOOM) * 0.15 + Math.sin(t * 90) * 0.03;
+        ctx.save(); ctx.scale(sw, sw);
+        ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(0, 0, 45, 0, 7); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = '#2a1a10'; ctx.stroke();
+        if (ct) { ctx.fillStyle = '#2b3646'; ctx.beginPath(); ctx.arc(0, -8, 47, Math.PI * 1.05, Math.PI * 1.95); ctx.fill(); }
+        else { ctx.fillStyle = '#3b3b33'; ctx.beginPath(); ctx.arc(0, 0, 46, Math.PI * 1.05, Math.PI * 1.95); ctx.fill(); }
+        ctx.fillStyle = '#fff'; for (const ex of [-15, 15]) { ctx.beginPath(); ctx.arc(ex, -4, 9, 0, 7); ctx.fill(); }
+        ctx.fillStyle = '#111'; for (const ex of [-15, 15]) { ctx.beginPath(); ctx.arc(ex, -4, 3, 0, 7); ctx.fill(); }
+        ctx.fillStyle = '#5a0a0a'; ctx.beginPath(); ctx.ellipse(0, 22, 8, 10, 0, 0, 7); ctx.fill();
+        // bala chegando
+        const bx = -150 + (t / BOOM) * 135; ctx.fillStyle = '#ffd36b'; ctx.fillRect(bx, -20, 18, 5);
+        ctx.restore();
+      } else {
+        // pescoço vazio jorrando sangue
+        ctx.fillStyle = skin; ctx.fillRect(-14, 18, 28, 26); ctx.fillStyle = '#7a0a0c'; ctx.beginPath(); ctx.ellipse(0, 18, 14, 6, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#e8e0cc'; ctx.beginPath(); ctx.ellipse(0, 17, 4, 2.5, 0, 0, 7); ctx.fill();
+        for (const f of fountain) { const kk = k - f.d * 55; if (kk <= 0 || kk > 45) continue;
+          const x = Math.cos(f.a) * f.v * kk * 0.9, y = 16 + Math.sin(f.a) * f.v * kk + 0.09 * kk * kk;
+          ctx.fillStyle = '#b3101a'; ctx.beginPath(); ctx.arc(x, y, f.r, 0, 7); ctx.fill(); }
+        // flash e nuvem vermelha da explosão
+        if (k < 6) { ctx.fillStyle = `rgba(255,240,200,${1 - k / 6})`; ctx.beginPath(); ctx.arc(0, 0, 40 + k * 12, 0, 7); ctx.fill(); }
+        if (k < 30) { ctx.fillStyle = `rgba(150,8,12,${0.7 * (1 - k / 30)})`; ctx.beginPath(); ctx.arc(0, -5, 30 + k * 3.5, 0, 7); ctx.fill(); }
+        // gotas
+        for (const d of drops) { const x = Math.cos(d.a) * d.v * k, y = Math.sin(d.a) * d.v * k + 0.08 * k * k;
+          ctx.fillStyle = '#c4141a'; ctx.beginPath(); ctx.ellipse(x, y, d.r, d.r * 1.4, d.a, 0, 7); ctx.fill(); }
+        // pedaços voando e girando
+        for (const c of chunks) {
+          const x = Math.cos(c.a) * c.v * k, y = Math.sin(c.a) * c.v * k + 0.09 * k * k;
+          ctx.save(); ctx.translate(x, y); ctx.rotate(c.rot + c.spin * k * 0.05);
+          if (c.kind === 'eye') { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 9, 0, 7); ctx.fill(); ctx.fillStyle = '#2a6fb0'; ctx.beginPath(); ctx.arc(3, 0, 4.5, 0, 7); ctx.fill(); ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(4, 0, 2, 0, 7); ctx.fill(); ctx.strokeStyle = '#b3101a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(-18, 4); ctx.stroke(); }
+          else if (c.kind === 'teeth') { ctx.fillStyle = '#c87a7a'; ctx.fillRect(-14, -5, 28, 10); ctx.fillStyle = '#fffbe8'; for (let i = 0; i < 5; i++) ctx.fillRect(-13 + i * 5.4, -4, 4.4, 7); }
+          else if (c.kind === 'bone') { ctx.fillStyle = '#efe6d2'; ctx.fillRect(-c.r, -2.5, c.r * 2, 5); for (const sx of [-1, 1]) { ctx.beginPath(); ctx.arc(sx * c.r, -2.5, 3.2, 0, 7); ctx.arc(sx * c.r, 2.5, 3.2, 0, 7); ctx.fill(); } }
+          else if (c.kind === 'helm') { ctx.fillStyle = ct ? '#2b3646' : '#3b3b33'; ctx.beginPath(); ctx.arc(0, 0, c.r + 4, Math.PI, Math.PI * 1.7); ctx.lineTo(0, 0); ctx.fill(); }
+          else { ctx.fillStyle = c.kind === 'skin' ? skin : '#8c1016'; blob(c.r, c.pts); if (c.kind === 'skin') { ctx.fillStyle = '#9c1018'; blob(c.r * 0.55, c.pts); } }
+          ctx.restore();
+        }
+      }
       ctx.restore();
       // texto
-      ctx.save(); ctx.translate(150, 60); ctx.rotate(-0.12); const s = 1 + Math.sin(t * 20) * 0.06; ctx.scale(s, s);
+      ctx.save(); ctx.translate(150, 50); ctx.rotate(-0.12); const s = (boomed ? 1.05 : 0.6) + Math.sin(t * 20) * 0.06; ctx.scale(s, s);
       ctx.font = '900 44px Impact, Arial Black, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 8; ctx.strokeStyle = '#000'; ctx.strokeText('HEADSHOT!', 0, 0);
       ctx.fillStyle = '#ffd21a'; ctx.fillText('HEADSHOT!', 0, 0); ctx.restore(); ctx.globalAlpha = 1;
       this.toonRaf = requestAnimationFrame(draw);
@@ -152,6 +182,11 @@ export class Hud {
     kf.prepend(d); while (kf.children.length > 6) kf.lastChild.remove(); setTimeout(() => d.remove(), 4000);
   }
 
+  // sequência de kills: mostra o bônus atual
+  streak(n) {
+    const el = $('streak'); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+    this.message('', `SEQUÊNCIA x${n}: mais rápido e mais preciso`, 1.4);
+  }
   message(text, sub = '', dur = 2.5) { $('center-msg').textContent = text; $('sub-msg').textContent = sub; this.msgT = dur; }
 
   scoreboard(game, show) {
@@ -172,8 +207,12 @@ export class Hud {
     $('ammo-mag').textContent = melee ? '—' : nade ? p.grenades.length : w.mag; $('ammo-mag').classList.toggle('low', !melee && w.mag <= w.def.magSize * 0.2);
     $('ammo-res').textContent = melee ? '—' : nade ? 4 : w.reserve;
     const nadeShort = { he: 'HE', flash: 'FLASH', smoke: 'SMOKE', molotov: 'MOLOT', decoy: 'DECOY' };
-    $('inv-slots').innerHTML = [1, 2, 3].map((k) => p.inventory[k] ? `<span class="${p.slot === k ? 'on' : ''}">${k} ${p.inventory[k].def.category === 'melee' ? 'FACA' : p.inventory[k].def.name.split(' ')[0]}</span>` : '').join('') +
-      (p.grenades.length ? `<span class="${p.slot === 4 ? 'on' : ''}">4 ${p.grenades.map((g) => nadeShort[g]).join(' ')}</span>` : '');
+    // tecla mostrada = tecla real: 1 pistola, 2 principal, 3 faca, 4 granadas, 5 facas de arremesso
+    $('inv-slots').innerHTML = [[2, 1], [1, 2], [3, 3]].map(([k, key]) => p.inventory[k] ? `<span class="${p.slot === k ? 'on' : ''}">${key} ${p.inventory[k].def.category === 'melee' ? 'FACA ' + (p.inventory[k].def.short || '') : p.inventory[k].def.name.split(' ')[0]}</span>` : '').join('') +
+      (p.grenades.length ? `<span class="${p.slot === 4 ? 'on' : ''}">4 ${p.grenades.map((g) => nadeShort[g]).join(' ')}</span>` : '') +
+      (p.throwKnives > 0 ? `<span class="${p.slot === 5 ? 'on' : ''}">5 ✦×${p.throwKnives}</span>` : '');
+    const sk = p.alive ? p.streak || 0 : 0, se = $('streak');
+    se.style.display = sk ? 'block' : 'none'; if (sk) se.textContent = `🔥 x${sk}  +${sk * 5}% velocidade  +${sk * 9}% precisão`;
     $('bomb-icon').style.display = p.hasBomb && p.alive ? 'block' : 'none';
     $('money').textContent = `$ ${p.money}`;
     $('score-atk').textContent = r.score.atk; $('score-def').textContent = r.score.def;

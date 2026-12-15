@@ -208,3 +208,9 @@ body.touch #killfeed { top: 56px; }
 body.touch #money-box { left: 50%; transform: translateX(-108%); bottom: 54px; font-size: 16px; }
 #scope.dot { background: radial-gradient(circle at 50% 50%, transparent 0, transparent 44vmin, rgba(0,0,0,.92) 45vmin); }
 #scope.dot::before, #scope.dot::after { opacity: .35; }
+
+/* sequência de kills: bônus de velocidade e precisão */
+#streak { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); display: none; padding: 4px 12px; border-radius: 6px;
+  background: rgba(120, 20, 10, 0.75); color: #ffd21a; font: 700 14px system-ui, sans-serif; letter-spacing: .5px; pointer-events: none; text-shadow: 0 1px 2px #000; }
+#streak.pop { animation: streakpop .5s ease-out; }
+@keyframes streakpop { 0% { transform: translateX(-50%) scale(1.6); } 100% { transform: translateX(-50%) scale(1); } }

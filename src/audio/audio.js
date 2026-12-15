@@ -245,6 +245,16 @@ export class AudioManager {
     if (type === 'molotov') this.tone(out, t, 0.1, { type: 'triangle', freq: 1800, gain: 0.1 });
     else { this.tone(out, t, 0.12, { type: 'triangle', freq: 900 + Math.random() * 300, gain: 0.22 }); this.noiseBurst(out, t, 0.04, { type: 'bandpass', freq: 2500, q: 4, gain: 0.25 }); }
   }
+  // corda do arco/besta: estalo seco + vibração grave curta (bem mais baixo que um tiro)
+  bowShot(pos, local, occluded = false) {
+    if (!this.enabled) return;
+    const out = this.out('weapons', local ? null : pos, { refDistance: 3, rolloff: 1.4, occluded, reverb: 0.15 }); out.gain.value = local ? 0.7 : 0.6;
+    const t = this.ctx.currentTime;
+    this.noiseBurst(out, t, 0.05, { type: 'bandpass', freq: 1800, q: 1.2, gain: 0.5, attack: 0.001 });
+    this.tone(out, t, 0.18, { type: 'triangle', freq: 110, gain: 0.35 });
+    this.noiseBurst(out, t + 0.01, 0.22, { type: 'bandpass', freq: 900, freqEnd: 400, q: 2, gain: 0.18, attack: 0.01 });
+  }
+  bowDraw() { if (!this.enabled) return; const out = this.out('weapons', null, { reverb: 0 }); this.noiseBurst(out, this.ctx.currentTime, 0.5, { type: 'bandpass', freq: 500, freqEnd: 900, q: 3, gain: 0.08, attack: 0.2 }); }
   pinPull() { if (!this.enabled) return; const out = this.out('weapons', null, { reverb: 0 }); const t = this.ctx.currentTime; this.tone(out, t, 0.08, { type: 'triangle', freq: 3200, gain: 0.12 }); this.noiseBurst(out, t + 0.05, 0.05, { type: 'bandpass', freq: 4000, q: 6, gain: 0.2 }); }
   throwWhoosh() { if (!this.enabled) return; const out = this.out('weapons', null, { reverb: 0 }); this.noiseBurst(out, this.ctx.currentTime, 0.25, { type: 'bandpass', freq: 700, freqEnd: 2000, q: 1.5, gain: 0.3, attack: 0.06 }); }
   bombBeep(pos, urgent = 0) {

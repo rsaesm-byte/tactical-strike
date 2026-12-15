@@ -90,6 +90,8 @@ export class CharacterModel {
     const neck = this.neck = new THREE.Group(); neck.position.y = 0.53; spine.add(neck);
     put(neck, new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.1, 10), skin), 0, 0.03, 0);
     const head = this.head = new THREE.Group(); head.position.y = 0.09; neck.add(head);
+    // toco do pescoço (só aparece quando a cabeça explode num headshot)
+    const stump = this.stump = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.06, 0.03, 10), new THREE.MeshStandardMaterial({ color: 0x5a0608, roughness: 0.35 })); stump.position.y = 0.08; stump.visible = false; neck.add(stump);
     const skull = put(head, new THREE.Mesh(new THREE.SphereGeometry(0.1, 18, 14), skin), 0, 0.09, 0); skull.scale.set(0.92, 1.12, 1.02);
     put(head, rbox(0.12, 0.06, 0.1, skin), 0, 0.02, -0.02); // mandíbula
     const nose = put(head, rbox(0.025, 0.045, 0.03, skin), 0, 0.08, -0.1); nose.rotation.x = -0.25;
@@ -163,11 +165,11 @@ export class CharacterModel {
     if (nvg) { const n = put(head, new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.02, 0.07, 10), dark), 0, 0.215, -0.11); n.rotation.x = 0.4; }
   }
 
-  setWeapon(id) {
-    if (this.currentWeapon === id) return;
-    this.currentWeapon = id;
+  setWeapon(id, skin) {
+    if (this.currentWeapon === id && this.currentSkin === skin) return;
+    this.currentWeapon = id; this.currentSkin = skin;
     this.weaponHolder.clear();
-    const w = buildWeaponModel(id); flattenMerge(w.group, new Set([w.mag].filter(Boolean))); w.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+    const w = buildWeaponModel(id, { skin }); flattenMerge(w.group, new Set([w.mag].filter(Boolean))); w.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
     this.weaponHolder.add(w.group); this.weapon = w; this.muzzle = w.muzzle;
     const cat = WEAPONS[id]?.category || 'rifle';
     this.holdPos = { rifle: [0.1, 0.43, -0.24], sniper: [0.1, 0.43, -0.2], smg: [0.08, 0.42, -0.3], shotgun: [0.1, 0.43, -0.24], heavy: [0.12, 0.38, -0.22], pistol: [0.02, 0.44, -0.44], melee: [0.2, 0.22, -0.3] }[cat] || [0.1, 0.43, -0.24];
@@ -235,6 +237,13 @@ export class CharacterModel {
     this.helmetFlying = { m: helmMesh, v: new THREE.Vector3(dirX * 4 + (Math.random() - 0.5), 3.5 + Math.random() * 1.5, dirZ * 4 + (Math.random() - 0.5)), spin: new THREE.Vector3(8 + Math.random() * 8, Math.random() * 6, 6 + Math.random() * 8), rest: false };
   }
 
+  // headshot fatal com sangue ligado: a cabeça explode (some, sobra o toco jorrando sangue)
+  explodeHead(dirX, dirZ) {
+    this.popHelmet(dirX, dirZ);
+    this.head.visible = false; this.stump.visible = true; this.gushT = 1.4;
+  }
+  neckWorld(v) { this.stump.updateWorldMatrix(true, false); return v.setFromMatrixPosition(this.stump.matrixWorld); }
+
   updateProps(dt) {
     const h = this.helmetFlying; if (!h || h.rest) return;
     h.v.y -= 9.8 * dt; h.m.position.addScaledVector(h.v, dt);
@@ -254,7 +263,7 @@ export class CharacterModel {
     // arma solta
     const scene = this.root.parent;
     if (scene && this.currentWeapon) {
-      const w = buildWeaponModel(this.currentWeapon); flattenMerge(w.group); this.root.updateMatrixWorld(true);
+      const w = buildWeaponModel(this.currentWeapon, { skin: this.currentSkin }); flattenMerge(w.group); this.root.updateMatrixWorld(true);
       this.weapon.group.getWorldPosition(w.group.position); w.group.position.y = Math.max(0.6, w.group.position.y);
       w.group.rotation.set(0, this.root.rotation.y + (Math.random() - 0.5), 0); scene.add(w.group);
       this.dropped = { g: w.group, vy: 0, rz: (Math.random() < 0.5 ? 1 : -1) * Math.PI / 2, spin: (Math.random() - 0.5) * 3 };
@@ -297,6 +306,7 @@ export class CharacterModel {
     this.neck.rotation.set(0, 0, 0); this.spine.rotation.set(0, 0, 0); this.flinch.set(0, 0);
     for (const leg of [this.legR, this.legL]) leg.root.rotation.set(0, 0, 0);
     if (this.dropped) { this.dropped.g.removeFromParent(); this.dropped = null; }
+    this.head.visible = true; this.stump.visible = false; this.gushT = 0;
     if (this.helmetFlying) { const m = this.helmetFlying.m; m.removeFromParent(); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.quaternion.identity(); this.head.add(m); this.helmetFlying = null; }
   }
 }

@@ -15,6 +15,7 @@ export const DEFAULT_SETTINGS = {
   bindings: { ...DEFAULT_BINDINGS },
   lastPrimary: 'rifle',
   lastBuy: [],
+  knifeSkin: 'tactical',
   lastMatch: null,
 };
 

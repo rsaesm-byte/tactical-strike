@@ -31,6 +31,13 @@ export function mats() {
   M.sleeveCT = std({ color: 0x45556a, roughness: 0.95, roughnessMap: rough2 });
   M.watch = std({ color: 0x151515, roughness: 0.4, metalness: 0.3 });
   M.blade = std({ color: 0xc2c7cc, metalness: 1, roughness: 0.15 });
+  M.bladeDark = std({ color: 0x2a2c2e, metalness: 0.85, roughness: 0.35 });
+  M.bladeWorn = std({ color: 0x8a8d8f, metalness: 0.9, roughness: 0.45, roughnessMap: rough });
+  M.g10 = std({ color: 0xc0601e, roughness: 0.5 });
+  M.anodized = std({ color: 0x2856a8, metalness: 0.8, roughness: 0.3 });
+  M.fletchA = std({ color: 0xd83a2a, roughness: 0.8 }); M.fletchB = std({ color: 0xf2eee0, roughness: 0.8 });
+  M.carbon = std({ color: 0x1c1d20, roughness: 0.45, metalness: 0.2 }); M.olive = M.olive || std({ color: 0x4a5236, roughness: 0.7 }); M.brass = M.brass || std({ color: 0xb8893a, metalness: 0.9, roughness: 0.35 });
+  M.paracord = std({ color: 0x3d4a2c, roughness: 0.95 });
   M.wood = std({ color: 0x5c3820, roughness: 0.55, roughnessMap: rough2 });
   M.steelDark = std({ color: 0x6d7378, metalness: 0.9, roughness: 0.35 });
   M.ready = true; return M;
@@ -131,16 +138,64 @@ function buildSniper(g) {
   return { muzzle: [0, 0.04, -0.865], eject: [0.03, 0.05, -0.02], mag };
 }
 
-function buildKnife(g) {
-  const blade = new THREE.Shape();
-  blade.moveTo(0, -0.012); blade.lineTo(0.13, -0.012); blade.quadraticCurveTo(0.175, -0.004, 0.19, 0.012); blade.lineTo(0.15, 0.016); blade.lineTo(0.0, 0.016); blade.closePath();
-  const bg = new THREE.ExtrudeGeometry(blade, { depth: 0.002, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0012, bevelSegments: 1 }); bg.translate(0, 0, -0.001); bg.rotateY(Math.PI / 2);
-  add(g, new THREE.Mesh(bg, M.blade), 0, 0, -0.02);
-  add(g, box(0.022, 0.044, 0.012, M.gunmetal), 0, 0.002, -0.018);
-  add(g, profile([[-0.11, -0.015], [0.0, -0.014], [0.0, 0.018], [-0.11, 0.016], [-0.12, 0.0]], 0.024, M.polymer, 0.004));
-  for (let i = 0; i < 6; i++) add(g, box(0.026, 0.034, 0.004, M.parkerized), 0, 0.001, 0.02 + i * 0.016);
+function bladeGeo(shape, thick = 0.002) {
+  const bg = new THREE.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0012, bevelSegments: 1, curveSegments: 10 });
+  bg.translate(0, 0, -thick / 2); bg.rotateY(Math.PI / 2); return bg;
+}
+// 5 modelos de faca (x do perfil = para frente). Todos com marcador gripR no cabo.
+function buildKnife(g, skin = 'tactical') {
+  const parts = {};
+  if (skin === 'karambit') {
+    const sh = new THREE.Shape(); sh.moveTo(0, 0.0); sh.quadraticCurveTo(0.06, 0.035, 0.1, -0.005); sh.quadraticCurveTo(0.12, -0.03, 0.105, -0.05); sh.quadraticCurveTo(0.08, -0.012, 0.0, -0.016); sh.closePath();
+    add(g, new THREE.Mesh(bladeGeo(sh, 0.003), M.bladeDark), 0, 0.005, -0.01);
+    add(g, profile([[-0.09, -0.016], [0.0, -0.018], [0.0, 0.012], [-0.09, 0.006]], 0.022, M.g10, 0.004));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.005, 8, 18), M.bladeDark); ring.rotation.y = Math.PI / 2; add(g, ring, 0, -0.004, 0.105);
+  } else if (skin === 'bayonet') {
+    const sh = new THREE.Shape(); sh.moveTo(0, -0.013); sh.lineTo(0.18, -0.013); sh.quadraticCurveTo(0.21, -0.006, 0.225, 0.012); sh.lineTo(0.19, 0.015); sh.lineTo(0, 0.015); sh.closePath();
+    add(g, new THREE.Mesh(bladeGeo(sh, 0.0025), M.blade), 0, 0, -0.025);
+    add(g, box(0.004, 0.004, 0.15, M.steelDark), 0.0018, 0.003, -0.1);
+    add(g, box(0.026, 0.06, 0.012, M.steelDark), 0, -0.003, -0.02);
+    add(g, profile([[-0.12, -0.016], [0.0, -0.015], [0.0, 0.017], [-0.12, 0.017], [-0.13, 0.0]], 0.026, M.polymer, 0.004));
+    for (let i = 0; i < 8; i++) add(g, box(0.028, 0.035, 0.003, M.parkerized), 0, 0.001, 0.015 + i * 0.013);
+    add(g, box(0.028, 0.03, 0.02, M.steelDark), 0, 0, 0.135);
+  } else if (skin === 'butterfly') {
+    const sh = new THREE.Shape(); sh.moveTo(0, -0.01); sh.lineTo(0.09, -0.01); sh.quadraticCurveTo(0.115, -0.004, 0.125, 0.01); sh.lineTo(0, 0.012); sh.closePath();
+    add(g, new THREE.Mesh(bladeGeo(sh), M.blade), 0, 0, -0.012);
+    const handles = new THREE.Group(); add(g, handles, 0, 0, -0.012); parts.handles = handles;
+    for (const sx of [-1, 1]) {
+      const h = new THREE.Group(); h.position.x = sx * 0.006; handles.add(h);
+      const bar = profile([[-0.12, -0.012], [0.0, -0.012], [0.0, 0.012], [-0.12, 0.012]], 0.006, M.anodized, 0.002); h.add(bar);
+      for (let i = 0; i < 4; i++) add(h, box(0.0075, 0.012, 0.012, M.gunmetal), 0, 0, 0.025 + i * 0.025);
+      h.userData.side = sx;
+    }
+    add(g, box(0.02, 0.008, 0.012, M.steel), 0, -0.012, 0.115);
+  } else if (skin === 'machete') {
+    const sh = new THREE.Shape(); sh.moveTo(0, -0.02); sh.lineTo(0.27, -0.03); sh.quadraticCurveTo(0.33, -0.02, 0.34, 0.025); sh.lineTo(0.0, 0.016); sh.closePath();
+    add(g, new THREE.Mesh(bladeGeo(sh, 0.003), M.bladeWorn), 0, 0.0, -0.01);
+    add(g, profile([[-0.13, -0.017], [0.0, -0.016], [0.0, 0.018], [-0.13, 0.014], [-0.145, -0.004]], 0.026, M.wood, 0.005));
+    for (const z of [0.03, 0.09]) add(g, cylZ(0.004, 0.004, 0.03, M.steel).rotateY(Math.PI / 2), 0, 0.0, z);
+  } else {
+    const sh = new THREE.Shape(); sh.moveTo(0, -0.012); sh.lineTo(0.13, -0.012); sh.quadraticCurveTo(0.175, -0.004, 0.19, 0.012); sh.lineTo(0.15, 0.016); sh.lineTo(0.0, 0.016); sh.closePath();
+    add(g, new THREE.Mesh(bladeGeo(sh), M.blade), 0, 0, -0.02);
+    for (let i = 0; i < 6; i++) add(g, box(0.004, 0.006, 0.006, M.steelDark), 0, 0.016, -0.04 - i * 0.008).rotation.x = 0.6; // serrilha
+    add(g, box(0.022, 0.044, 0.012, M.gunmetal), 0, 0.002, -0.018);
+    add(g, profile([[-0.11, -0.015], [0.0, -0.014], [0.0, 0.018], [-0.11, 0.016], [-0.12, 0.0]], 0.024, M.polymer, 0.004));
+    for (let i = 0; i < 6; i++) add(g, box(0.026, 0.034, 0.004, M.parkerized), 0, 0.001, 0.02 + i * 0.016);
+  }
   marker(g, 'gripR', 0, 0, 0.05);
-  return { muzzle: [0, 0.0, -0.2], eject: [0, 0, 0], mag: null };
+  return { muzzle: [0, 0.0, -0.2], eject: [0, 0, 0], mag: null, ...parts };
+}
+
+// Faca de arremesso: lâmina e cabo em peça única, com furo
+export function buildThrowKnifeModel() {
+  mats();
+  const g = new THREE.Group();
+  const sh = new THREE.Shape(); sh.moveTo(-0.09, -0.008); sh.lineTo(0.05, -0.009); sh.lineTo(0.1, 0.0); sh.lineTo(0.05, 0.009); sh.lineTo(-0.09, 0.008); sh.closePath();
+  const hole = new THREE.Path(); hole.absarc(-0.07, 0, 0.004, 0, Math.PI * 2, true); sh.holes.push(hole);
+  g.add(new THREE.Mesh(bladeGeo(sh, 0.002), M.bladeDark));
+  const wrap = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.019, 0.07), M.paracord); wrap.position.z = 0.04; g.add(wrap);
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  return g;
 }
 
 const colorMat = (c) => ({ fde: M.fde, olive: M.olive, polymer: M.polymer, wood: M.wood, steel: M.steelDark })[c] || M.polymer;
@@ -303,12 +358,13 @@ export function buildGrenadeModel(type) {
   return g;
 }
 
-export function buildWeaponModel(id) {
+export function buildWeaponModel(id, opts = {}) {
   mats();
   const g = new THREE.Group();
-  const base = { rifle: buildRifle, pistol: buildPistol, sniper: buildSniper, knife: buildKnife }[id];
+  const base = { rifle: buildRifle, pistol: buildPistol, sniper: buildSniper, bow: buildBow, xbow: buildRepeatingCrossbow, gl: buildGrenadeLauncher }[id];
   let spec;
-  if (base) spec = base(g);
+  if (id === 'knife') spec = buildKnife(g, opts.skin);
+  else if (base) spec = base(g);
   else {
     const o = WEAPON_MODELS[id] || { kind: 'pistol' };
     spec = ({ pistol: buildPistolVariant, smg: buildSMG, shotgun: buildShotgun, rifle: o.bullpup ? buildBullpupRifle : buildRifleVariant, sniper: buildScout, lmg: buildLMG })[o.kind](g, o);
@@ -317,7 +373,94 @@ export function buildWeaponModel(id) {
   const eject = new THREE.Object3D(); eject.position.set(...spec.eject);
   g.add(muzzle, eject);
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  return { group: g, muzzle, eject, mag: spec.mag, slide: spec.slide || null, pump: spec.pump || null, gripR: g.getObjectByName('gripR'), gripL: g.getObjectByName('gripL') };
+  return { group: g, muzzle, eject, mag: spec.mag, slide: spec.slide || null, pump: spec.pump || null, handles: spec.handles || null, draw: spec.draw || null, gripR: g.getObjectByName('gripR'), gripL: g.getObjectByName('gripL') };
+}
+
+// ---------- Especiais: arco, besta de repetição, lança-granadas ----------
+function limbCurve(sign, recurve) {
+  // braço do arco no plano YZ: sai do punho e curva para trás; ponta recurva para frente
+  const c = new THREE.CubicBezierCurve3(new THREE.Vector3(0, sign * 0.1, -0.4), new THREE.Vector3(0, sign * 0.3, -0.38), new THREE.Vector3(0, sign * 0.5, -0.28), new THREE.Vector3(0, sign * 0.6, -0.28 - recurve));
+  return c;
+}
+function buildArrowMesh(len = 0.72, head = 'broad') {
+  const a = new THREE.Group();
+  add(a, cylZ(0.0042, 0.0042, len, M.carbon || M.polymer, 6), 0, 0, -len / 2 + 0.02);
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(head === 'broad' ? 0.012 : 0.007, 0.05, head === 'broad' ? 3 : 8), M.steel); tip.rotation.x = -Math.PI / 2; add(a, tip, 0, 0, -len + 0.0);
+  for (let i = 0; i < 3; i++) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.001, 0.016, 0.07), i ? M.fletchB : M.fletchA); const piv = new THREE.Group(); piv.rotation.z = i * Math.PI * 2 / 3; f.position.set(0, 0.011, 0); piv.add(f); add(a, piv, 0, 0, -0.04); }
+  add(a, cylZ(0.006, 0.006, 0.014, M.polymer, 6), 0, 0, 0.022); // encaixe (nock)
+  return a;
+}
+export function buildProjectileModel(kind) {
+  mats();
+  if (kind === 'arrow') { const g = buildArrowMesh(0.72, 'broad'); return g; }
+  if (kind === 'bolt') { const g = buildArrowMesh(0.36, 'field'); g.scale.setScalar(1.15); return g; }
+  // granada 40 mm
+  const g = new THREE.Group();
+  add(g, cylZ(0.02, 0.02, 0.05, M.olive || M.polymer, 12), 0, 0, 0);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.02, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), M.brass || M.steel); nose.rotation.x = -Math.PI / 2; add(g, nose, 0, 0, -0.025);
+  return g;
+}
+function buildBow(g) {
+  // punho (riser) de madeira laminada com janela de flecha
+  add(g, profile([[0.03, -0.1], [-0.01, -0.1], [-0.03, -0.04], [-0.02, 0.04], [0.0, 0.1], [0.03, 0.1], [0.02, 0.03], [0.035, -0.03]], 0.03, M.wood, 0.006), 0, 0, -0.4);
+  add(g, box(0.034, 0.07, 0.036, M.paracord), 0, -0.04, -0.4); // empunhadura com couro
+  const limbMat = M.bladeDark;
+  for (const sg of [1, -1]) {
+    const limb = new THREE.Mesh(new THREE.TubeGeometry(limbCurve(sg, 0.05), 20, 0.011, 6), limbMat); limb.scale.x = 2.2; g.add(limb);
+  }
+  // corda + flecha armada: grupo animado pela puxada (userData.set(k))
+  const draw = new THREE.Group(); g.add(draw);
+  const arrow = buildArrowMesh(0.72, 'broad'); draw.add(arrow);
+  const sgeo = new THREE.BufferGeometry(); sgeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3));
+  const string = new THREE.Line(sgeo, new THREE.LineBasicMaterial({ color: 0xe8e2d0 })); string.frustumCulled = false; g.add(string);
+  const nockMarker = marker(g, 'gripR', 0, -0.0, -0.3);
+  draw.userData.set = (k) => {
+    const nz = -0.3 + k * 0.42, tipZ = -0.33 - 0.03 * k, tipY = 0.6 - 0.04 * k;
+    const p = sgeo.attributes.position.array; p.set([0, tipY, tipZ, 0, 0.0, nz, 0, -tipY, tipZ]); sgeo.attributes.position.needsUpdate = true;
+    arrow.position.set(0.012, 0.0, nz); nockMarker.position.z = nz;
+  };
+  draw.userData.set(0);
+  marker(g, 'gripL', 0, -0.03, -0.4);
+  return { muzzle: [0.012, 0, -0.75], eject: [0, 0, 0], mag: null, draw };
+}
+function buildRepeatingCrossbow(g) {
+  // coronha e trilho
+  add(g, profile([[0.12, -0.01], [-0.06, -0.01], [-0.3, -0.06], [-0.3, -0.0], [-0.08, 0.035], [0.12, 0.035]], 0.04, M.wood, 0.005));
+  add(g, profile([[0.12, 0.0], [0.5, 0.0], [0.5, 0.03], [0.12, 0.035]], 0.03, M.gunmetal, 0.003));
+  add(g, profile([[-0.01, -0.0], [0.03, 0.0], [0.012, -0.085], [-0.028, -0.09], [-0.038, -0.078]], 0.03, M.polymer, 0.004));
+  // arcos (braços) horizontais na frente
+  for (const sg of [1, -1]) {
+    const c = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0.02, -0.48), new THREE.Vector3(sg * 0.14, 0.02, -0.5), new THREE.Vector3(sg * 0.27, 0.02, -0.4));
+    add(g, new THREE.Mesh(new THREE.TubeGeometry(c, 14, 0.01, 6), M.bladeDark));
+  }
+  const sgeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0.27, 0.02, -0.4), new THREE.Vector3(0, 0.03, -0.18), new THREE.Vector3(-0.27, 0.02, -0.4)]);
+  g.add(new THREE.Line(sgeo, new THREE.LineBasicMaterial({ color: 0xd8d2c0 })));
+  // carregador de cima (caixa de virotes) + alavanca de repetição
+  const mag = new THREE.Group(); add(g, mag, 0, 0.075, -0.3);
+  add(mag, box(0.05, 0.08, 0.26, M.wood)); add(mag, box(0.054, 0.012, 0.27, M.gunmetal), 0, 0.045, 0);
+  for (let i = 0; i < 4; i++) { const b = buildArrowMesh(0.32, 'field'); b.position.set(-0.012 + (i % 2) * 0.024, 0.025 - ((i / 2) | 0) * 0.02, 0.13); mag.add(b); }
+  const lever = new THREE.Group(); add(g, lever, 0, 0.05, -0.12); add(lever, box(0.012, 0.012, 0.22, M.gunmetal), 0.032, 0.03, -0.11);
+  add(g, add(new THREE.Group(), buildArrowMesh(0.34, 'field'), 0, 0, 0), 0, 0.037, -0.2);
+  marker(g, 'gripR', 0, -0.03, 0.01); marker(g, 'gripL', 0, -0.0, -0.32);
+  return { muzzle: [0, 0.035, -0.55], eject: [0, 0.03, -0.1], mag, slide: lever };
+}
+function buildGrenadeLauncher(g) {
+  // tambor giratório de 6 tiros, cano largo, coronha rebatível
+  add(g, profile([[-0.06, -0.01], [0.16, -0.01], [0.16, 0.05], [-0.06, 0.05]], 0.05, M.parkerized, 0.004));
+  const drum = new THREE.Group(); add(g, drum, 0, 0.005, -0.17);
+  const d = cylZ(0.07, 0.07, 0.2, M.olive || M.polymer, 18); drum.add(d);
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; add(drum, cylZ(0.022, 0.022, 0.205, M.gunmetal, 10), Math.cos(a) * 0.045, Math.sin(a) * 0.045, 0); }
+  for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * Math.PI * 2; add(drum, box(0.012, 0.012, 0.19, M.parkerized), Math.cos(a) * 0.068, Math.sin(a) * 0.068, 0); }
+  add(g, cylZ(0.03, 0.03, 0.34, M.parkerized, 14), 0, 0.03, -0.44);
+  add(g, cylZ(0.026, 0.026, 0.345, M.gunmetal, 14), 0, 0.03, -0.44);
+  add(g, box(0.03, 0.05, 0.16, M.polymer), 0, -0.03, -0.42); // empunhadura frontal
+  add(g, box(0.03, 0.09, 0.03, M.polymer), 0, -0.07, -0.42);
+  add(g, profile([[-0.012, 0.0], [0.03, 0.0], [0.012, -0.09], [-0.028, -0.095], [-0.038, -0.082]], 0.032, M.polymer, 0.004));
+  add(g, profile([[-0.06, 0.04], [-0.3, 0.0], [-0.32, -0.08], [-0.28, -0.09], [-0.06, -0.0]], 0.036, M.polymer, 0.005));
+  add(g, box(0.05, 0.05, 0.03, M.parkerized), 0, 0.09, -0.3); // mira rebatível
+  add(g, box(0.004, 0.04, 0.004, M.steel), 0, 0.12, -0.3);
+  marker(g, 'gripR', 0, -0.03, 0.01); marker(g, 'gripL', 0, -0.05, -0.42);
+  return { muzzle: [0, 0.03, -0.62], eject: [0.03, 0.03, -0.1], mag: drum };
 }
 
 // ---------- Mãos e braços em 1ª pessoa ----------

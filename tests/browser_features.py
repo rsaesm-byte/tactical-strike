@@ -33,10 +33,11 @@ with sync_playwright() as p:
     r = pg.evaluate('''() => { const g = window.__TS, p = g.player, i = g.input, out = {};
       out.primary = p.weapon.def.id;
       i.mouse.rightPressed = true; g.debugStep(1); g.debugStep(30); out.scoped = p.scoped; out.fovScoped = g.camera.fov;
+      i.mouse.rightPressed = true; g.debugStep(1); g.debugStep(30); out.fovZoom2 = Math.round(g.camera.fov);
       i.mouse.rightPressed = true; g.debugStep(1); g.debugStep(30); out.fovUnscoped = Math.round(g.camera.fov);
-      i.pressed.add('Digit2'); g.debugStep(1); out.afterSlot2 = p.weapon.def.id;
+      i.pressed.add('Digit1'); g.debugStep(1); out.afterSlot2 = p.weapon.def.id;
       i.pressed.add('KeyQ'); g.debugStep(1); out.afterQ = p.weapon.def.id;
-      i.pressed.add('Digit2'); g.debugStep(60);
+      i.pressed.add('Digit1'); g.debugStep(60);
       i.mouse.left = true; i.mouse.leftPressed = true; g.debugStep(1); i.mouse.left = false; g.debugStep(10);
       out.pistolMag = p.weapon.mag;
       i.pressed.add('KeyR'); g.debugStep(1); out.reloading = p.weapon.reloading > 0; g.debugStep(140); out.pistolMagAfter = p.weapon.mag; out.pistolRes = p.weapon.reserve;
@@ -49,8 +50,8 @@ with sync_playwright() as p:
       let swings = 0; while (e.alive && swings < 8) { i.mouse.left = true; i.mouse.leftPressed = true; g.debugStep(1); i.mouse.left = false; g.debugStep(40); swings++; }
       out.knifeKilled = !e.alive; out.swings = swings; out.kills = p.kills; out.phase = g.rounds.phase; out.playerAlive = p.alive; out.enemyHp = e.health;
       return out; }''')
-    check('luneta_reduz_fov', r['scoped'] and r['fovScoped'] < 25 and r['fovUnscoped'] > 60, r)
-    check('troca_de_armas_1_2_3_Q', r['afterSlot2'] == 'pistol' and r['afterQ'] == 'sniper' and r['knife'] == 'knife')
+    check('sniper_zoom_duplo_botao_direito', r['scoped'] and r['fovScoped'] < 30 and r['fovZoom2'] < 12 and r['fovUnscoped'] > 60, {k: r[k] for k in ('fovScoped', 'fovZoom2', 'fovUnscoped')})
+    check('troca_de_armas_1pistola_Q_3faca', r['afterSlot2'] == 'pistol' and r['afterQ'] == 'sniper' and r['knife'] == 'knife')
     check('disparo_consome_municao_e_recarga', r['pistolMag'] == 11 and r['reloading'] and r['pistolMagAfter'] == 12 and r['pistolRes'] == 47, {k: r[k] for k in ('pistolMag', 'pistolMagAfter', 'pistolRes')})
     check('agachar_reduz_altura', r['crouchH'] < 1.3 and r['standH'] > 1.75, [r['crouchH'], r['standH']])
     check('pulo_e_aterrissagem', r['jumpY'] > 0.5 and r['landY'] < 0.05, [r['jumpY'], r['landY']])
@@ -95,6 +96,44 @@ with sync_playwright() as p:
     check('headshot_cartoon', hs['toon'], hs)
     mm = pg.evaluate('''() => { const g = window.__TS; const e = g.bots[0]; e.alive = true; g.emitSound(e, 55, 'shot'); return { pings: g.minimapPings.length, shot: g.lastShotAt.has(e) }; }''')
     check('minimapa_mostra_quem_atira', mm['pings'] > 0 and mm['shot'], mm)
+    # --- teclas 1-5, facas escolhíveis, facas de arremesso, arco, besta, lança-granadas, cabeça explodindo ---
+    pg.evaluate('''() => { const g = window.__TS; g.startMatch({ team: 'atk', mode: 'elim', economy: 'infinite', allies: 0, enemies: 1, diffEnemy: 3, diffAlly: 3, roundsToWin: 3, roundTime: 115, mixed: false, friendlyFire: false });
+        g.bots[0].update = () => {}; g.debugStep(10); }''')
+    nw = pg.evaluate('''() => { const g = window.__TS, p = g.player, i = g.input, e = g.bots[0], out = {};
+        g.playerBuy('k47'); g.playerBuy('tknife'); g.playerBuy('tknife'); g.playerBuy('knife:karambit'); out.skin = p.inventory[3].def.skin; out.tk = p.throwKnives;
+        g.debugStep(30);
+        const key = (k) => { i.pressed.add(k); g.debugStep(40); return p.weapon.def.id; };
+        out.k1 = key('Digit1'); out.k2 = key('Digit2'); out.k3 = key('Digit3'); out.k5 = key('Digit5');
+        g.debugStep(300);
+        const live = () => { for (let n = 0; n < 3000 && g.rounds.phase !== 'live'; n++) g.debugStep(1); };
+        const place = (d) => { live(); p.x = -20; p.z = 0; p.y = 0; p.yaw = -Math.PI / 2; p.pitch = 0; e.alive = true; e.health = 100; e.armor = 0; e.helmet = false; e.x = -20 + d; e.z = 0; e.y = 0; e.model.reset(); g.debugStep(2); };
+        const aimAt = (h) => { p.pitch = Math.atan2(e.y + h - p.eyeY, Math.hypot(e.x - p.x, e.z - p.z)); };
+        const click = () => { i.mouse.left = true; i.mouse.leftPressed = true; g.debugStep(1); i.mouse.left = false; g.debugStep(1); };
+        // faca de arremesso na cabeça a 6 m
+        place(6); i.pressed.add('Digit5'); g.debugStep(40); aimAt(1.62); const k0 = p.throwKnives; click(); g.debugStep(60);
+        out.tkHit = !e.alive || e.health < 100; out.tkUsed = k0 - p.throwKnives; out.headless = !e.model.head.visible;
+        // recuperar a faca caída
+        const st = g.tknives.stuck[0]; if (st) { p.x = st.x; p.z = st.z; g.debugStep(40); } out.tkBack = p.throwKnives;
+        // arco: puxar 1 s e soltar a 15 m no peito
+        live(); g.playerBuy('bow'); g.debugStep(10); out.w_bow = p.inventory[1]?.def.id; i.pressed.add('Digit2'); g.debugStep(60); out.bow = p.weapon.def.id;
+        place(15); e.health = 400; aimAt(1.3); i.mouse.left = true; i.mouse.leftPressed = true; g.debugStep(70); out.draw = +(p.bowDraw || 0).toFixed(2); i.mouse.left = false; g.debugStep(60);
+        out.bowHp = e.health; out.bowStuckOrHit = out.bowHp < 400;
+        // besta de repetição: segurar e disparar em sequência
+        live(); g.playerBuy('xbow'); g.debugStep(10); out.w_xbow = p.inventory[1]?.def.id; i.pressed.add('Digit2'); g.debugStep(60);
+        place(12); e.health = 400; aimAt(1.3); const m0 = p.weapon.mag; i.mouse.left = true; i.mouse.leftPressed = true; g.debugStep(60); i.mouse.left = false; g.debugStep(40);
+        out.xbowShots = m0 - p.weapon.mag; out.xbowDmg = 400 - e.health;
+        // lança-granadas: explode perto do alvo
+        live(); g.playerBuy('gl'); g.debugStep(10); out.w_gl = p.inventory[1]?.def.id; i.pressed.add('Digit2'); g.debugStep(70);
+        place(12); aimAt(0.4); click(); g.debugStep(60); out.glHp = e.alive ? e.health : 0;
+        return out; }''')
+    pg.evaluate('window.__TS.render(true)'); pg.screenshot(path=f'{OUT}/f_specials.png')
+    check('teclas_1pistola_2principal_3faca_5arremesso', nw['k1'] == 'pistol' and nw['k2'] == 'k47' and nw['k3'] == 'knife' and nw['k5'] == 'tknife', nw)
+    check('faca_escolhivel_karambit', nw['skin'] == 'karambit', nw['skin'])
+    check('faca_de_arremesso_acerta_e_recupera', nw['tkHit'] and nw['tkUsed'] == 1 and nw['tkBack'] >= nw['tk'] - 1, nw)
+    check('headshot_explode_a_cabeca', nw['headless'], nw['headless'])
+    check('arco_puxar_e_soltar', nw['bow'] == 'bow' and nw['draw'] > 0.9 and nw['bowStuckOrHit'], {k: nw[k] for k in ('bow', 'draw', 'bowHp')})
+    check('besta_de_repeticao_automatica', nw['w_xbow'] == 'xbow' and nw['xbowShots'] >= 3 and nw['xbowDmg'] > 0, {k: nw[k] for k in ('xbowShots', 'xbowDmg')})
+    check('lanca_granadas_explode', nw['w_gl'] == 'gl' and nw['glHp'] < 100, nw['glHp'])
     # --- fim de partida e estatísticas ---
     pg.evaluate('''() => { const g = window.__TS; g.startMatch({ team: 'atk', mode: 'elim', economy: 'comp', allies: 0, enemies: 1, diffEnemy: 1, diffAlly: 1, roundsToWin: 3, roundTime: 115, mixed: false, friendlyFire: false }); g.bots[0].update = () => {}; }''')
     end = pg.evaluate('''() => { const g = window.__TS; let guard = 0;

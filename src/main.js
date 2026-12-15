@@ -40,7 +40,7 @@ function startMatch(cfg) {
   input.enabled = true;
   $('touch').classList.toggle('hidden', !input.isTouch);
   game.startMatch(cfg);
-  if (!input.isTouch) input.requestLock();
+  if (!input.isTouch) { input.requestLock(); if (settings.data.fullscreenLock !== false) lockKeyboard(); }
   else tryFullscreen();
 }
 
@@ -96,6 +96,18 @@ input.bindTouchUI($('touch'), {
   useUp: () => { game.touchUse = false; },
   nade: () => { game.touchNade = true; },
 });
+
+// Ctrl+W (agachar + andar) fecharia a aba: em tela cheia o Keyboard Lock manda esses atalhos para o jogo.
+// Fora da tela cheia o navegador não permite bloquear; aí o aviso de "sair do site?" evita fechar sem querer.
+function lockKeyboard() {
+  const el = document.documentElement;
+  try {
+    const p = el.requestFullscreen?.({ navigationUI: 'hide' });
+    (p || Promise.resolve()).then(() => navigator.keyboard?.lock?.()).catch(() => {});
+  } catch { /* opcional */ }
+}
+window.addEventListener('beforeunload', (e) => { if (game.running && !game.menuMode) { e.preventDefault(); e.returnValue = ''; } });
+document.addEventListener('keydown', (e) => { if (game.running && (e.ctrlKey || e.metaKey) && ['KeyW', 'KeyS', 'KeyD', 'KeyA', 'KeyR', 'KeyF'].includes(e.code)) e.preventDefault(); }, true);
 
 function tryFullscreen() { const el = document.documentElement; try { (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el).catch?.(() => {}); screen.orientation?.lock?.('landscape').catch(() => {}); } catch { /* opcional */ } }
 
