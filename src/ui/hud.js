@@ -85,8 +85,8 @@ export class Hud {
     const cv = $('toon'), ctx = cv.getContext('2d'); cv.style.display = 'block';
     const t0 = performance.now(), dur = 2300, ct = team === 'def', BOOM = 0.16;
     const skin = '#e2b48c', R = Math.random;
-    const chunks = Array.from({ length: 22 }, (_, i) => ({ a: -Math.PI * (0.05 + R() * 0.9), v: 3 + R() * 6, r: 5 + R() * 10, rot: R() * 6, spin: (R() - 0.5) * 30,
-      kind: i === 0 ? 'eye' : i === 1 ? 'teeth' : i < 5 ? 'bone' : i < 9 ? 'helm' : i < 15 ? 'skin' : 'meat', pts: Array.from({ length: 6 }, () => 0.6 + R() * 0.5) }));
+    const chunks = Array.from({ length: 34 }, (_, i) => ({ a: -Math.PI * (0.05 + R() * 0.9), v: 3 + R() * 6, r: 5 + R() * 10, rot: R() * 6, spin: (R() - 0.5) * 30,
+      kind: i === 0 ? 'eye' : i === 1 ? 'teeth' : i < 5 ? 'bone' : i < 9 ? 'helm' : i < 14 ? 'skull' : i < 23 ? 'brain' : i < 28 ? 'skin' : 'meat', pts: Array.from({ length: 6 }, () => 0.6 + R() * 0.5) }));
     const drops = Array.from({ length: 70 }, () => ({ a: -Math.PI * (0.02 + R() * 0.96), v: 2 + R() * 9, r: 2 + R() * 6 }));
     const fountain = Array.from({ length: 40 }, (_, i) => ({ d: i / 40 * 0.8, a: -Math.PI / 2 + (R() - 0.5) * 0.7, v: 4 + R() * 4, r: 2 + R() * 4 }));
     cancelAnimationFrame(this.toonRaf);
@@ -135,6 +135,12 @@ export class Hud {
           else if (c.kind === 'teeth') { ctx.fillStyle = '#c87a7a'; ctx.fillRect(-14, -5, 28, 10); ctx.fillStyle = '#fffbe8'; for (let i = 0; i < 5; i++) ctx.fillRect(-13 + i * 5.4, -4, 4.4, 7); }
           else if (c.kind === 'bone') { ctx.fillStyle = '#efe6d2'; ctx.fillRect(-c.r, -2.5, c.r * 2, 5); for (const sx of [-1, 1]) { ctx.beginPath(); ctx.arc(sx * c.r, -2.5, 3.2, 0, 7); ctx.arc(sx * c.r, 2.5, 3.2, 0, 7); ctx.fill(); } }
           else if (c.kind === 'helm') { ctx.fillStyle = ct ? '#2b3646' : '#3b3b33'; ctx.beginPath(); ctx.arc(0, 0, c.r + 4, Math.PI, Math.PI * 1.7); ctx.lineTo(0, 0); ctx.fill(); }
+          else if (c.kind === 'skull') { // lasca curva do crânio: osso por fora, vermelho por dentro
+            ctx.lineCap = 'round'; ctx.strokeStyle = '#7a0d12'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(0, 6, c.r + 6, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+            ctx.strokeStyle = '#f2eadb'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(0, 3, c.r + 6, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); }
+          else if (c.kind === 'brain') { // miolo rosado com sulcos
+            ctx.fillStyle = '#e29aa2'; blob(c.r + 3, c.pts); ctx.strokeStyle = '#a24c58'; ctx.lineWidth = 1.8;
+            for (let j = -1; j <= 1; j++) { ctx.beginPath(); ctx.moveTo(-c.r, j * 4); ctx.bezierCurveTo(-c.r / 3, j * 4 - 5, c.r / 3, j * 4 + 5, c.r, j * 4); ctx.stroke(); } }
           else { ctx.fillStyle = c.kind === 'skin' ? skin : '#8c1016'; blob(c.r, c.pts); if (c.kind === 'skin') { ctx.fillStyle = '#9c1018'; blob(c.r * 0.55, c.pts); } }
           ctx.restore();
         }

@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.4.2 — 15/12/2026 — Miolos no headshot
+- **Crânio estourando:** no headshot fatal o crânio estoura em lascas curvas (osso por fora, vermelho por dentro) e o cérebro
+  sai em pedaços rosados com sulcos, que voam girando, pingam sangue, quicam, amassam e ficam no chão manchando por ~12 s.
+  Névoa rosada de miolos junto do sangue. O boneco cartoon do canto também solta lascas de crânio e miolos.
+
 ## 0.4.1 — 15/12/2026 — Execução pelas costas
 - **Execução com a faca:** chegando por trás de um inimigo (até 1,6 m, pelas costas) e atacando com a faca, você agarra
   a pessoa, puxa a cabeça para trás e corta o pescoço — a artéria jorra sangue em pulsos para o lado até parar.

@@ -1,6 +1,6 @@
 {
   "name": "tactical-strike",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "FPS tático 3D offline em WebGL (three.js) contra bots",
   "scripts": {
     "test": "node --test tests/*.test.mjs",

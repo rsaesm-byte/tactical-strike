@@ -306,7 +306,16 @@ export class EffectsManager {
   // cabeça explodindo: pedaços (pele, carne, osso, cabelo) voando para todos os lados + névoa e respingos
   headGib(x, y, z, dir, world, skin = [0.72, 0.52, 0.4]) {
     const b = this.blood; if (b <= 0) return;
-    const cols = [skin, [0.45, 0.04, 0.05], [0.6, 0.08, 0.08], [0.88, 0.84, 0.76], [0.12, 0.09, 0.07], [0.3, 0.02, 0.03]];
+    // crânio estoura em lascas e o cérebro sai em pedaços (malhas com física)
+    const out = (s, up) => { const a = Math.random() * Math.PI * 2, h = Math.random(); return [Math.cos(a) * s + dir.x * s * 0.8, up * (0.6 + h), Math.sin(a) * s + dir.z * s * 0.8]; };
+    const nSkull = Math.round(5 + 4 * b), nBrain = Math.round(6 + 6 * b);
+    for (let i = 0; i < nSkull; i++) { const [vx, vy, vz] = out(2.5 + Math.random() * 3.5, 4.5); this.spawnGib('skull', x, y + 0.04, z, vx, vy, vz, 0.05 + Math.random() * 0.04); }
+    for (let i = 0; i < nBrain; i++) { const [vx, vy, vz] = out(1.5 + Math.random() * 3.5, 3.5); this.spawnGib('brain', x, y, z, vx, vy, vz, 0.022 + Math.random() * 0.03); }
+    for (let i = 0; i < 8; i++) { const [vx, vy, vz] = out(2 + Math.random() * 4, 3); this.spawnGib('bit', x, y, z, vx, vy, vz, 0.012 + Math.random() * 0.018); }
+    // névoa rosada de miolos
+    for (let i = 0; i < Math.round(6 * b * this.q); i++)
+      this.smoke.spawn(x, y, z, (Math.random() - 0.5) * 2.5 + dir.x * 1.5, 0.3 + Math.random() * 0.8, (Math.random() - 0.5) * 2.5 + dir.z * 1.5, { life: 0.9, size: 0.2, sizeEnd: 1.0, gravity: 0.4, drag: 3, color: [0.72, 0.42, 0.45], alpha: 0.7, ground: false, spin: 1 });
+    const cols = [skin, [0.45, 0.04, 0.05], [0.6, 0.08, 0.08], [0.88, 0.84, 0.76], [0.85, 0.55, 0.58], [0.3, 0.02, 0.03]];
     for (let i = 0; i < Math.round(26 * b * Math.max(0.5, this.q)); i++) {
       const a = Math.random() * Math.PI * 2, s = 2 + Math.random() * 5;
       this.spawnDebris(x, y, z, Math.cos(a) * s * 0.7 + dir.x * 3, 1.5 + Math.random() * 5, Math.sin(a) * s * 0.7 + dir.z * 3, cols[(Math.random() * cols.length) | 0], 0.5 + Math.random() * 1.4);
@@ -376,7 +385,66 @@ export class EffectsManager {
     this.smoke.spawn(pos.x, pos.y, pos.z, s.v.x * 0.2, 0.3, s.v.z * 0.2, { life: 0.5, size: 0.03, sizeEnd: 0.12, gravity: -0.3, drag: 2, color: [0.8, 0.8, 0.78], alpha: 0.2, ground: false });
   }
 
+  // ---------- Pedaços de crânio e cérebro (malhas reais com física, ficam no chão) ----------
+  initGibs() {
+    if (this.gibGeo) return;
+    // cérebro: bolota com dobras (deslocamento por ruído) + textura de giros/sulcos
+    const bg = new THREE.IcosahedronGeometry(1, 2), pa = bg.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i); const n = 1 + 0.13 * Math.sin(v.x * 9) * Math.sin(v.y * 8 + 1) * Math.sin(v.z * 7 + 2); v.multiplyScalar(n); v.y *= 0.75; pa.setXYZ(i, v.x, v.y, v.z); }
+    bg.computeVertexNormals();
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d');
+    c.fillStyle = '#d9939a'; c.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 26; i++) { c.strokeStyle = i % 3 ? '#a8545e' : '#f0b6ba'; c.lineWidth = 2 + Math.random() * 2; c.beginPath(); let x = Math.random() * 128, y = Math.random() * 128; c.moveTo(x, y);
+      for (let k = 0; k < 6; k++) { x += (Math.random() - 0.5) * 40; y += (Math.random() - 0.5) * 40; c.quadraticCurveTo(x + (Math.random() - 0.5) * 30, y + (Math.random() - 0.5) * 30, x, y); } c.stroke(); }
+    c.fillStyle = 'rgba(120,10,16,0.55)'; for (let i = 0; i < 9; i++) { c.beginPath(); c.arc(Math.random() * 128, Math.random() * 128, 4 + Math.random() * 9, 0, 7); c.fill(); }
+    const bt = new THREE.CanvasTexture(cv); bt.colorSpace = THREE.SRGBColorSpace;
+    // crânio: lascas curvas (pedaço de esfera), osso por fora, vermelho por dentro
+    const sg = new THREE.SphereGeometry(1, 10, 8, 0, 1.1, 0.4, 0.9);
+    this.gibGeo = { brain: bg, skull: sg, bit: new THREE.TetrahedronGeometry(1, 0) };
+    this.gibMat = {
+      brain: new THREE.MeshStandardMaterial({ map: bt, roughness: 0.35, metalness: 0.0 }),
+      skull: new THREE.MeshStandardMaterial({ color: 0xece3cf, roughness: 0.55, side: THREE.FrontSide }),
+      skullIn: new THREE.MeshStandardMaterial({ color: 0x7a0d12, roughness: 0.4, side: THREE.BackSide }),
+      bit: new THREE.MeshStandardMaterial({ color: 0x8c1016, roughness: 0.3 }),
+    };
+    this.gibs = []; this.gibCap = 70;
+  }
+
+  spawnGib(kind, x, y, z, vx, vy, vz, size) {
+    this.initGibs();
+    let m;
+    if (kind === 'skull') { m = new THREE.Group(); m.add(new THREE.Mesh(this.gibGeo.skull, this.gibMat.skull), new THREE.Mesh(this.gibGeo.skull, this.gibMat.skullIn)); }
+    else m = new THREE.Mesh(this.gibGeo[kind], this.gibMat[kind]);
+    m.scale.setScalar(size); m.position.set(x, y, z); m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6); m.castShadow = true; this.scene.add(m);
+    this.gibs.push({ m, kind, v: new THREE.Vector3(vx, vy, vz), w: new THREE.Vector3((Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20), life: 12 + Math.random() * 4, r: size * (kind === 'skull' ? 0.3 : 0.7), trail: kind === 'brain' ? 0.6 : 0 });
+    if (this.gibs.length > this.gibCap) this.gibs.shift().m.removeFromParent();
+  }
+
+  updateGibs(dt) {
+    if (!this.gibs) return;
+    for (let i = this.gibs.length - 1; i >= 0; i--) {
+      const g = this.gibs[i]; g.life -= dt;
+      if (g.life <= 0) { g.m.removeFromParent(); this.gibs.splice(i, 1); continue; }
+      if (g.life < 1) g.m.scale.multiplyScalar(0.97);
+      if (g.rest) continue;
+      g.v.y -= 9.8 * dt; g.m.position.addScaledVector(g.v, dt);
+      g.m.rotation.x += g.w.x * dt; g.m.rotation.y += g.w.y * dt; g.m.rotation.z += g.w.z * dt;
+      // rastro de sangue enquanto voa (pedaços de cérebro pingam)
+      if (g.trail > 0 && Math.random() < 0.5) { g.trail -= dt; const p = g.m.position; this.normal.spawn(p.x, p.y, p.z, g.v.x * 0.1, 0, g.v.z * 0.1, { life: 0.4, size: 0.02, gravity: 9.8, color: [0.4, 0.02, 0.04] }); }
+      const floor = g.r * 0.6;
+      if (g.m.position.y < floor) {
+        g.m.position.y = floor;
+        if (g.v.y < -1.2) { // quica e deixa mancha
+          if (this.blood >= 0.7 && Math.random() < 0.6) this.addDecal('blood', g.m.position.x, 0, g.m.position.z, 0, 1, 0, 0.25 + Math.random() * 0.3);
+          g.v.y *= g.kind === 'brain' ? -0.15 : -0.35; g.v.x *= 0.55; g.v.z *= 0.55; g.w.multiplyScalar(0.5);
+          if (g.kind === 'brain') g.m.scale.y *= 0.85; // amassa ao cair
+        } else { g.v.set(0, 0, 0); g.rest = true; if (g.kind === 'skull') g.m.rotation.x = Math.round(g.m.rotation.x / Math.PI) * Math.PI; }
+      }
+    }
+  }
+
   update(dt, camera) {
+    this.updateGibs(dt);
     const sc = (window.innerHeight * Math.min(2, window.devicePixelRatio)) / (2 * Math.tan((camera.fov * Math.PI / 180) / 2));
     for (const p of [this.normal, this.smoke, this.add]) { p.mat.uniforms.uScale.value = sc; p.update(dt); }
     // detritos
