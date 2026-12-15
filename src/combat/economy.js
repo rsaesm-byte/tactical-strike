@@ -1,6 +1,6 @@
 // EconomyManager — regras puras de dinheiro e compra (estilo competitivo). Testável em Node.
-import { WEAPONS, GRENADES, ECONOMY, KNIVES, THROW_KNIFE } from '../core/config.js';
-import { WeaponState } from '../weapons/weapon_state.js';
+import { WEAPONS, GRENADES, ECONOMY, KNIVES, THROW_KNIFE, OPTICS } from '../core/config.js';
+import { WeaponState, attachOptic } from '../weapons/weapon_state.js';
 
 export const KIT_PRICE = 400;
 
@@ -10,6 +10,7 @@ export function itemInfo(id) {
   if (id === 'vest') return { type: 'armor', id, name: 'Colete', price: ECONOMY.vest };
   if (id === 'vestHelmet') return { type: 'armor', id, name: 'Colete + Capacete', price: ECONOMY.vestHelmet };
   if (id === 'kit') return { type: 'kit', id, name: 'Kit de desarme', price: KIT_PRICE };
+  if (id.startsWith('optic:') && OPTICS[id.slice(6)]) { const o = OPTICS[id.slice(6)]; return { type: 'optic', id, name: o.name, price: o.price, def: o }; }
   if (id === 'ammo') return { type: 'ammo', id, name: 'Munição extra', price: 100, def: { desc: 'Enche a reserva da arma principal e da pistola' } };
   if (id === 'tknife') return { type: 'tknife', id, name: THROW_KNIFE.name, price: THROW_KNIFE.price, def: THROW_KNIFE };
   if (id.startsWith('knife:') && KNIVES[id.slice(6)]) { const k = KNIVES[id.slice(6)]; return { type: 'knifeskin', id, name: k.name, price: 0, def: k }; }
@@ -30,6 +31,11 @@ export function cannotBuy(a, id) {
   const info = itemInfo(id); if (!info) return 'Item inválido';
   if (info.type === 'kit') { if (a.team !== 'def') return 'Só Contra-Terroristas'; if (a.hasKit) return 'Já possui'; }
   if (info.type === 'knifeskin' && a.knifeSkin === info.def.id) return 'Equipada';
+  if (info.type === 'optic') {
+    const w = a.inventory[1]; if (!w) return 'Precisa de arma principal';
+    const base = w.baseDef || w.def; if (base.scope || base.category === 'special' || base.category === 'sniper') return 'Esta arma não aceita';
+    if ((w.def.optic || null) === info.def.id) return 'Já instalada';
+  }
   if (info.type === 'tknife' && a.throwKnives >= THROW_KNIFE.max) return 'Limite de facas';
   if (info.type === 'ammo' && ![1, 2].some((k) => a.inventory[k] && a.inventory[k].reserve < a.inventory[k].def.reserve)) return 'Reserva cheia';
   if (info.type === 'armor') {
@@ -62,6 +68,7 @@ export function buy(a, id) {
   } else if (info.type === 'grenade') a.grenades.push(id);
   else if (info.type === 'armor') { a.armor = 100; if (id === 'vestHelmet') a.helmet = true; }
   else if (info.type === 'kit') a.hasKit = true;
+  else if (info.type === 'optic') { attachOptic(a.inventory[1], info.def.id); a.switchTo(1); }
   else if (info.type === 'ammo') { for (const k of [1, 2]) if (a.inventory[k]) a.inventory[k].reserve = a.inventory[k].def.reserve; }
   else if (info.type === 'tknife') { a.throwKnives = Math.min(THROW_KNIFE.max, a.throwKnives + THROW_KNIFE.packSize); a.refreshThrowKnives(); }
   else if (info.type === 'knifeskin') { a.setKnifeSkin(info.def.id); return { ok: true, dropped: null, skin: true }; }

@@ -77,12 +77,22 @@ export const ECONOMY = {
 };
 
 // Categorias do menu de compra (ordem = teclas 1..6)
+// Miras compráveis (encaixam na arma principal; snipers e G-3 já têm luneta própria)
+export const OPTICS = {
+  iron:   { id: 'iron', name: 'Mira de ferro rebatível', price: 0, zoom: 0.14, eye: 0.3, desc: 'Alça e maça de metal no trilho (troca a mira atual)' },
+  reddot: { id: 'reddot', name: 'Red Dot T-1', price: 200, zoom: 0.2, eye: 0.21, desc: 'Ponto vermelho: mira rápida, campo de visão aberto' },
+  holo:   { id: 'holo', name: 'Holográfica EX-3', price: 300, zoom: 0.23, eye: 0.22, desc: 'Janela larga com anel de 65 MOA: ótima em movimento' },
+  acog:   { id: 'acog', name: 'Luneta 4x Prisma', price: 650, zoom: 0.75, eye: 0.13, adsBonus: 0.12, desc: 'Aproximação 4x com retículo em divisa: média distância' },
+  scope8: { id: 'scope8', name: 'Luneta 8x Longa', price: 950, eye: 0.13, scope: { fov: 14, fov2: 7, moveMult: 0.7 }, desc: 'Luneta de atirador 8x (2º clique 16x): longa distância' },
+};
+
 export const BUY_MENU = [
   { id: 'pistols', name: 'Pistolas', items: ['pistol', 'p9', 'mpistol', 'magnum'] },
   { id: 'smgs', name: 'Submetralhadoras', items: ['smg_u45', 'smg_v9', 'smg_k90'] },
   { id: 'shotguns', name: 'Escopetas', items: ['shot_s12', 'shot_a8'] },
   { id: 'rifles', name: 'Fuzis', items: ['f2', 'k47', 'rifle', 'g3'] },
   { id: 'snipers', name: 'Snipers e pesadas', items: ['scout', 'sniper', 'lmg'] },
+  { id: 'optics', name: 'Miras', items: ['optic:reddot', 'optic:holo', 'optic:acog', 'optic:scope8', 'optic:iron'] },
   { id: 'specials', name: 'Especiais', items: ['bow', 'xbow', 'gl'] },
   { id: 'gear', name: 'Equipamento e granadas', items: ['vest', 'vestHelmet', 'he', 'flash', 'smoke', 'molotov', 'decoy', 'tknife', 'ammo'] },
   { id: 'knives', name: 'Facas (grátis)', items: Object.keys(KNIVES).map((k) => 'knife:' + k) },

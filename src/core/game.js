@@ -7,7 +7,7 @@ import { EconomyManager, buy, botShoppingList } from '../combat/economy.js';
 import { GrenadeSystem, solveThrowPitch } from '../weapons/grenades.js';
 import { ThrowKnifeSystem } from '../weapons/throwknives.js';
 import { ProjectileSystem } from '../weapons/projectiles.js';
-import { KNIVES, THROW_KNIFE } from './config.js';
+import { KNIVES, THROW_KNIFE, OPTICS } from './config.js';
 import { BombSystem, inSite } from './bomb.js';
 import { buildWeaponModel } from '../weapons/weapon_models.js';
 import { flattenMerge } from './merge.js';
@@ -257,7 +257,7 @@ export class Game {
 
   // ---------- Armas no chão ----------
   spawnPickup(ws, x, z, mesh) {
-    if (!mesh) { mesh = buildWeaponModel(ws.def.id).group; flattenMerge(mesh); mesh.position.set(x, 0.04, z); mesh.rotation.set(0, Math.random() * 6, Math.PI / 2); this.scene.add(mesh); }
+    if (!mesh) { mesh = buildWeaponModel(ws.def.id, { optic: ws.def.optic }).group; flattenMerge(mesh); mesh.position.set(x, 0.04, z); mesh.rotation.set(0, Math.random() * 6, Math.PI / 2); this.scene.add(mesh); }
     this.pickups.push({ ws, x, z, mesh, t: this.time });
   }
   tryPickup(a, pressE) {
@@ -562,7 +562,7 @@ export class Game {
     // dispersão calculada com o estado ANTES do disparo atual
     // sequência de kills: cada kill (até 5) deixa a mira mais precisa
     // mirando pela mira: dispersão cai 65% (rifles) a 55% (pistolas)
-    const adsK = actor === this.player ? (actor.adsT || 0) * (def.category === 'pistol' ? 0.55 : 0.65) : 0;
+    const adsK = actor === this.player ? (actor.adsT || 0) * Math.min(0.85, (def.category === 'pistol' ? 0.55 : 0.65) + (OPTICS[def.optic]?.adsBonus || 0)) : 0;
     const sharp = (1 - 0.09 * (actor.streak || 0)) * (1 - adsK);
     const spread = w.isMelee ? 0 : sharp * Math.max(0, w.currentSpread({ moving: Math.min(1, hs / 5.4), airborne: !actor.onGround, crouching: actor.crouching, scoped: actor.scoped }) - def.spreadPerShot);
     const pellets = def.projectile ? 0 : (def.pellets || 1);

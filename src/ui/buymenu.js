@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { WEAPONS, GRENADES, BUY_MENU } from '../core/config.js';
 import { itemInfo, cannotBuy, effectivePrice } from '../combat/economy.js';
-import { buildWeaponModel, buildGrenadeModel } from '../weapons/weapon_models.js';
+import { buildWeaponModel, buildGrenadeModel, buildOpticModel } from '../weapons/weapon_models.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -65,7 +65,9 @@ export class BuyMenu {
     const g = info.type === 'grenade' ? info.def : null;
     const extra = g ? `<div class="bm-nums">${g.damage ? `Dano máximo ${g.damage} · raio ${g.radius} m · ` : ''}${g.duration ? `dura ${g.duration} s · ` : ''}máx. ${g.maxEach} por jogador · até 4 granadas no total</div>`
       : info.type === 'armor' ? '<div class="bm-nums">Absorve metade do dano no tronco' + (id === 'vestHelmet' ? ' e protege a cabeça' : '') + '. Mantido no próximo round se você sobreviver.</div>'
-      : info.type === 'kit' ? '<div class="bm-nums">Desarme em 5 s (sem kit: 10 s).</div>' : stats(info.def);
+      : info.type === 'kit' ? '<div class="bm-nums">Desarme em 5 s (sem kit: 10 s).</div>'
+      : info.type === 'optic' ? `<div class="bm-nums">${info.def.scope ? 'Luneta: botão direito 8x, de novo 16x' : `Mirando (botão direito): aproxima ${Math.round(1 / (1 - info.def.zoom) * 10) / 10}x`} · vai na arma principal e fica com ela${this.game.player.inventory[1] ? ` (${esc(this.game.player.inventory[1].def.name)})` : ''}</div>`
+      : ['tknife', 'ammo', 'knifeskin'].includes(info.type) ? '' : stats(info.def);
     $('bm-info').innerHTML = `<h4>${esc(info.name)}</h4><p>${esc(info.def?.desc || '')}</p>${extra}`;
     this.preview(id);
   }
@@ -85,6 +87,7 @@ export class BuyMenu {
     if (this.obj) this.ps.remove(this.obj);
     const info = itemInfo(id); let obj;
     if (info.type === 'weapon') { obj = buildWeaponModel(id).group; }
+    else if (info.type === 'optic') { obj = buildOpticModel(info.def.id); }
     else if (info.type === 'grenade') { obj = buildGrenadeModel(id); obj.scale.setScalar(5); }
     else { obj = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 0.15), new THREE.MeshStandardMaterial({ color: id === 'kit' ? 0x2a4a2a : 0x4b4636, roughness: 0.8 })); }
     const box = new THREE.Box3().setFromObject(obj), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());

@@ -1,6 +1,15 @@
 // Lógica pura de uma arma (sem render): munição, cadência, recarga, dispersão e recuo.
 // Usada tanto pelo jogador quanto pelos bots — mesmas regras para todos.
 
+import { OPTICS } from '../core/config.js';
+
+// troca a mira da arma: a definição ganha "optic" (e "scope" no caso da luneta 8x); o id continua o mesmo
+export function attachOptic(w, kind) {
+  const base = w.baseDef || w.def; w.baseDef = base;
+  const o = OPTICS[kind]; if (!o) { w.def = base; return; }
+  w.def = { ...base, optic: kind, ...(o.scope ? { scope: o.scope, spreadUnscoped: Math.max(base.spreadBase * 3, 0.02) } : {}) };
+}
+
 export class WeaponState {
   constructor(def) {
     this.def = def;

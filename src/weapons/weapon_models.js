@@ -94,7 +94,7 @@ function buildRifle(g) {
   const magG = new THREE.Group(); add(g, magG, 0, -0.012, -0.085);                                                                 // carregador curvo
   add(magG, profile([[-0.03, 0.0], [0.03, 0.0], [0.045, -0.1], [0.06, -0.14, 0.04, -0.18], [0.0, -0.178], [-0.01, -0.13, -0.03, 0.0]], 0.026, M.polymer, 0.003));
   add(magG, box(0.03, 0.012, 0.05, M.polymer), 0, -0.177, -0.02).rotation.x = -0.4;
-  const sight = new THREE.Group(); add(g, sight, 0, 0.078, -0.03);                                                                 // mira holográfica
+  const sight = new THREE.Group(); sight.name = 'builtinSight'; add(g, sight, 0, 0.078, -0.03);                                                                 // mira holográfica
   add(sight, profile([[-0.04, 0.0], [0.04, 0.0], [0.045, 0.012], [-0.045, 0.012]], 0.038, M.parkerized, 0.003));
   add(sight, box(0.004, 0.044, 0.07, M.parkerized), 0.017, 0.032, 0); add(sight, box(0.004, 0.044, 0.07, M.parkerized), -0.017, 0.032, 0);
   add(sight, box(0.038, 0.005, 0.07, M.parkerized), 0, 0.054, 0);
@@ -383,7 +383,7 @@ export function buildWeaponModel(id, opts = {}) {
     const o = WEAPON_MODELS[id] || { kind: 'pistol' };
     spec = ({ pistol: buildPistolVariant, smg: buildSMG, shotgun: buildShotgun, rifle: o.bullpup ? buildBullpupRifle : buildRifleVariant, sniper: buildScout, lmg: buildLMG })[o.kind](g, o);
   }
-  if (id !== 'knife' && !['bow', 'xbow'].includes(id)) addDetails(g, spec, id);
+  if (id !== 'knife' && !['bow', 'xbow'].includes(id)) addDetails(g, spec, id, opts.optic);
   const muzzle = new THREE.Object3D(); muzzle.position.set(...spec.muzzle);
   const eject = new THREE.Object3D(); eject.position.set(...spec.eject);
   g.add(muzzle, eject);
@@ -433,7 +433,86 @@ function topAt(g, z0, z1) {
   return top;
 }
 
-function addDetails(g, spec, id) {
+// ---------- Miras compráveis ----------
+function addOptic(g, kind, railTop, z) {
+  if (kind === 'reddot') return addRedDot(g, railTop, z);
+  if (kind === 'holo') return addHolo(g, railTop, z);
+  if (kind === 'acog') return addPrism(g, railTop, z);
+  if (kind === 'scope8') return addLongScope(g, railTop, z);
+  // mira de ferro rebatível (BUIS) no trilho: alça atrás, maça na frente
+  const rear = new THREE.Group(); rear.position.set(0, railTop, z + 0.05); g.add(rear);
+  add(rear, box(0.022, 0.008, 0.02, M.parkerized), 0, 0.004, 0); add(rear, box(0.018, 0.02, 0.004, M.parkerized), 0, 0.018, 0);
+  const ap = new THREE.Mesh(new THREE.TorusGeometry(0.0035, 0.0018, 6, 12), M.steelDark); ap.position.set(0, 0.022, 0.0025); rear.add(ap);
+  const front = new THREE.Group(); front.position.set(0, railTop, z - 0.2); g.add(front);
+  add(front, box(0.022, 0.008, 0.02, M.parkerized), 0, 0.004, 0);
+  for (const sx of [-1, 1]) add(front, box(0.003, 0.022, 0.006, M.parkerized), sx * 0.008, 0.019, 0);
+  add(front, box(0.002, 0.014, 0.002, M.steelDark), 0, 0.022, 0);
+  marker(g, 'sight', 0, railTop + 0.022, z + 0.05);
+}
+// holográfica: base comprida, janela retangular com capuz, baterias e botões atrás, retículo anel 65 MOA
+function addHolo(g, railTop, z) {
+  const o = new THREE.Group(); o.position.set(0, railTop, z); g.add(o);
+  add(o, box(0.03, 0.016, 0.095, M.parkerized), 0, 0.008, 0);
+  add(o, box(0.024, 0.012, 0.03, M.gunmetal), 0, 0.022, 0.03);                           // compartimento de pilhas
+  for (const bx of [-0.006, 0.006]) add(o, cylZ(0.0035, 0.0035, 0.004, M.polymer, 10), bx, 0.022, 0.047); // botões
+  const cy = 0.038;
+  for (const sx of [-1, 1]) add(o, box(0.004, 0.036, 0.05, M.parkerized), sx * 0.018, cy - 0.002, -0.015);
+  add(o, box(0.04, 0.005, 0.055, M.parkerized), 0, cy + 0.018, -0.015);                   // capuz
+  const lens = new THREE.Mesh(new THREE.PlaneGeometry(0.032, 0.028), M.lens); lens.position.set(0, cy, -0.035); o.add(lens);
+  const lens2 = new THREE.Mesh(new THREE.PlaneGeometry(0.032, 0.028), M.lens); lens2.position.set(0, cy, 0.0); o.add(lens2);
+  const ret = holoReticle(o, 0, cy, -0.032); ret.scale.setScalar(1.6);
+  marker(g, 'sight', 0, railTop + cy, z);
+}
+// luneta de prisma 4x: corpo cônico, campânula da objetiva, ocular de borracha, fibra ótica verde no topo, retículo em divisa
+function addPrism(g, railTop, z) {
+  const o = new THREE.Group(); o.position.set(0, railTop, z); g.add(o);
+  add(o, box(0.024, 0.012, 0.07, M.parkerized), 0, 0.006, 0);
+  for (const sx of [-1, 1]) add(o, cylZ(0.0035, 0.0035, 0.01, M.steelDark, 8), sx * 0.014, 0.006, -0.015).rotation.y = Math.PI / 2;
+  const cy = 0.034;
+  // tubos abertos (dá para olhar por dentro): corpo, objetiva e ocular
+  const tube = (r1, r2, len, m, zz) => { const t = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, len, 24, 1, true), m); t.material = m; t.rotation.x = Math.PI / 2; t.position.set(0, cy, zz); o.add(t); return t; };
+  tube(0.019, 0.016, 0.11, M.parkerized, 0);
+  add(o, box(0.03, 0.012, 0.06, M.parkerized), 0, cy - 0.02, 0.005);                        // carcaça do prisma (abaixo da linha de visada)
+  tube(0.022, 0.02, 0.03, M.gunmetal, -0.065);                                              // objetiva
+  tube(0.019, 0.02, 0.025, M.polymer, 0.065);                                               // ocular de borracha
+  for (const zz of [-0.08, 0.0775]) { const rim = new THREE.Mesh(new THREE.RingGeometry(zz < 0 ? 0.0195 : 0.0165, zz < 0 ? 0.022 : 0.02, 24), zz < 0 ? M.gunmetal : M.polymer); rim.position.set(0, cy, zz); o.add(rim); }
+  add(o, box(0.006, 0.004, 0.07, new THREE.MeshBasicMaterial({ color: 0x46ff5a })), 0, cy + 0.02, 0.0); // fibra ótica
+  for (const [px, py] of [[0.025, 0], [0, 0.024]]) add(o, cylZ(0.006, 0.006, 0.01, M.gunmetal, 10), px, cy + py, 0.0).rotation.set(px ? 0 : Math.PI / 2, px ? Math.PI / 2 : 0, 0); // ajustes
+  const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.0175, 0.0175, 0.11, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0x0a0a0a, side: THREE.BackSide })); inner.rotation.x = Math.PI / 2; inner.position.set(0, cy, 0); o.add(inner);
+  const lensF = new THREE.Mesh(new THREE.CircleGeometry(0.019, 24), M.lens); lensF.position.set(0, cy, -0.079); o.add(lensF);
+  const lensR = new THREE.Mesh(new THREE.CircleGeometry(0.0165, 24), M.lens); lensR.position.set(0, cy, 0.077); o.add(lensR);
+  // divisa vermelha + régua de queda
+  const ret = new THREE.Group(); ret.position.set(0, cy, -0.02); o.add(ret);
+  for (const sx of [-1, 1]) { const b = new THREE.Mesh(new THREE.PlaneGeometry(0.0009, 0.0055), M.reticle); b.position.set(sx * 0.0016, -0.002, 0); b.rotation.z = sx * 0.6; ret.add(b); }
+  const post = new THREE.Mesh(new THREE.PlaneGeometry(0.0005, 0.01), new THREE.MeshBasicMaterial({ color: 0x111111 })); post.position.set(0, -0.0095, 0); ret.add(post);
+  for (let i = 1; i <= 3; i++) { const t = new THREE.Mesh(new THREE.PlaneGeometry(0.003 - i * 0.0005, 0.0005), new THREE.MeshBasicMaterial({ color: 0x111111 })); t.position.set(0, -0.006 - i * 0.003, 0); ret.add(t); }
+  marker(g, 'sight', 0, railTop + cy, z + 0.03);
+}
+// luneta longa 8x: tubo de 30 mm, campânulas, torres de ajuste, anéis presos no trilho (mira pela tela de luneta)
+function addLongScope(g, railTop, z) {
+  const o = new THREE.Group(); o.position.set(0, railTop, z); g.add(o);
+  const cy = 0.04;
+  for (const zz of [-0.05, 0.05]) { add(o, box(0.024, 0.012, 0.022, M.parkerized), 0, 0.006, zz); add(o, box(0.008, 0.03, 0.022, M.parkerized), 0, 0.02, zz); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0175, 0.0035, 8, 22), M.parkerized); ring.position.set(0, cy, zz); o.add(ring); }
+  add(o, cylZ(0.015, 0.015, 0.2, M.gunmetal, 24), 0, cy, 0);
+  add(o, cylZ(0.026, 0.016, 0.07, M.gunmetal, 24), 0, cy, -0.13);
+  add(o, cylZ(0.016, 0.02, 0.05, M.gunmetal, 24), 0, cy, 0.12);
+  add(o, cylZ(0.021, 0.021, 0.035, M.polymer, 24), 0, cy, 0.16);
+  add(o, new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.022, 14), M.gunmetal), 0, cy + 0.024, 0);
+  add(o, cylZ(0.009, 0.009, 0.022, M.gunmetal, 14), 0.024, cy, 0).rotation.y = Math.PI / 2;
+  const lf = new THREE.Mesh(new THREE.CircleGeometry(0.024, 24), M.glass); lf.position.set(0, cy, -0.166); lf.rotation.y = Math.PI; o.add(lf);
+  const lr = new THREE.Mesh(new THREE.CircleGeometry(0.019, 24), M.glass); lr.position.set(0, cy, 0.1781); o.add(lr);
+  marker(g, 'sight', 0, railTop + cy, z + 0.1);
+}
+// modelo só da mira (prévia na loja)
+export function buildOpticModel(kind) {
+  mats(); const g = new THREE.Group(); const r = new THREE.Group(); g.add(r);
+  add(r, box(0.021, 0.004, 0.17, M.parkerized));
+  for (let i = 0; i < 14; i++) add(r, box(0.023, 0.0045, 0.0055, M.parkerized), 0, 0.004, -0.08 + i * 0.0123);
+  addOptic(r, kind, 0.0068, 0.02);
+  return g;
+}
+
+function addDetails(g, spec, id, optic) {
   const cat = WEAPONS[id]?.category || 'pistol', long = cat !== 'pistol';
   const [mx, my, mz] = spec.muzzle, [ex, ey, ez] = spec.eject;
   const hole = M.bore || (M.bore = new THREE.MeshBasicMaterial({ color: 0x050505 }));
@@ -461,12 +540,13 @@ function addDetails(g, spec, id) {
   const sel = box(0.003, 0.006, 0.018, M.gunmetal); sel.position.set(-(long ? 0.023 : 0.017), gy + 0.035, gz + 0.012); sel.rotation.x = 0.5; g.add(sel);
   const rel = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.004, 10), M.steelDark); rel.rotation.z = Math.PI / 2; rel.position.set(long ? 0.023 : 0.016, gy + 0.025, gz - (long ? 0.07 : 0.03)); g.add(rel);
   // trilho picatinny no topo do receptor (armas longas sem luneta própria)
+  if (optic) { g.getObjectByName('builtinSight')?.removeFromParent(); g.getObjectByName('sight')?.removeFromParent(); }
   const hasSight = !!g.getObjectByName('sight');
-  if (long && !WEAPONS[id]?.scope && !['gl', 'shot_s12', 'shot_a8', 'k47'].includes(id)) {
+  if (long && !WEAPONS[id]?.scope && (optic || !['gl', 'shot_s12', 'shot_a8', 'k47'].includes(id))) {
     const top = Math.max(ey + 0.024, topAt(g, ez - 0.12, ez + 0.06) + 0.001), rail = new THREE.Group(); rail.position.set(0, top, ez - 0.02); g.add(rail);
     add(rail, box(0.021, 0.004, 0.17, M.parkerized));
     for (let i = 0; i < 14; i++) { add(rail, box(0.023, 0.0045, 0.0055, M.parkerized), 0, 0.004, -0.08 + i * 0.0123); add(rail, box(0.0215, 0.0015, 0.0025, hole), 0, 0.0055, -0.074 + i * 0.0123); }
-    if (!hasSight) addRedDot(g, top + 0.0068, ez - 0.035);
+    if (optic) addOptic(g, optic, top + 0.0068, ez - 0.035); else if (!hasSight) addRedDot(g, top + 0.0068, ez - 0.035);
   } else if (!hasSight && long && id === 'k47') addIronSights(g, 0.08, -0.66, -0.16);
   else if (!hasSight && long && cat === 'shotgun') addIronSights(g, 0.052, mz + 0.01, -0.05);
   else if (!hasSight && id === 'gl') marker(g, 'sight', 0, 0.128, -0.3);

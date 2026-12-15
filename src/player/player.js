@@ -2,7 +2,7 @@
 // (head bob, recuo, tremor), viewmodel (sway, bob, recarga, inspeção, troca) e mira telescópica.
 import * as THREE from 'three';
 import { Actor } from '../combat/actor.js';
-import { PLAYER } from '../core/config.js';
+import { PLAYER, OPTICS } from '../core/config.js';
 import { buildWeaponModel, buildArms, buildGrenadeModel, buildThrowKnifeModel } from '../weapons/weapon_models.js';
 import { WEAPONS, GRENADES } from '../core/config.js';
 import { makeMuzzleFlash } from '../effects/effects.js';
@@ -22,13 +22,13 @@ export class Player extends Actor {
 
   scopeFov() { const sc = this.weapon.def.scope; return this.zoomLevel === 2 && sc.fov2 ? sc.fov2 : sc.fov; }
 
-  modelKey(def) { return def.skin ? 'knife:' + def.skin : def.id; }
+  modelKey(def) { return def.skin ? 'knife:' + def.skin : def.optic ? def.id + '|' + def.optic : def.id; }
 
-  ensureModel(id, skin) {
-    const key = skin ? 'knife:' + skin : id;
+  ensureModel(id, skin, optic) {
+    const key = skin ? 'knife:' + skin : optic ? id + '|' + optic : id;
     if (this.models[key]) return this.models[key];
     const isNade = !!GRENADES[id] || id === 'tknife';
-    const w = isNade ? { group: id === 'tknife' ? buildThrowKnifeModel() : buildGrenadeModel(id), muzzle: new THREE.Object3D(), eject: new THREE.Object3D(), mag: null, slide: null } : buildWeaponModel(id, { skin });
+    const w = isNade ? { group: id === 'tknife' ? buildThrowKnifeModel() : buildGrenadeModel(id), muzzle: new THREE.Object3D(), eject: new THREE.Object3D(), mag: null, slide: null } : buildWeaponModel(id, { skin, optic });
     if (id === 'tknife') { w.group.rotation.set(-0.3, 0.2, Math.PI / 2); }
     if (isNade) w.group.add(w.muzzle, w.eject);
     const arms = buildArms(isNade ? 'grenade' : id, this.team);
@@ -48,7 +48,7 @@ export class Player extends Actor {
 
   showWeapon() {
     for (const m of Object.values(this.models)) m.root.visible = false;
-    const m = this.ensureModel(this.weapon.def.id, this.weapon.def.skin);
+    const m = this.ensureModel(this.weapon.def.id, this.weapon.def.skin, this.weapon.def.optic);
     m.root.visible = true; this.inspectT = 0; this.scoped = false;
   }
 
@@ -106,7 +106,7 @@ export class Player extends Actor {
 
   // ---------- Câmera e olhar ----------
   updateLook(dt, input, settings) {
-    const base = 0.0022 * settings.sensitivity * (this.scoped ? this.scopeFov() / settings.fov : 1 - 0.25 * (this.adsT || 0));
+    const base = 0.0022 * settings.sensitivity * (this.scoped ? this.scopeFov() / settings.fov : (this.adsT > 0.01 ? Math.min(1, Math.max(0.25, this.camera.fov / settings.fov)) * (1 - 0.1 * this.adsT) : 1));
     this.yaw -= input.mouse.dx * base;
     this.pitch -= input.mouse.dy * base * (settings.invertY ? -1 : 1);
     const tb = 0.0045 * settings.touchSensitivity * (this.scoped ? 0.3 : 1);
@@ -142,7 +142,8 @@ export class Player extends Actor {
     // FOV com mira telescópica
     this.scopeT += ((this.scoped ? 1 : 0) - this.scopeT) * Math.min(1, dt * 14);
     this.adsT = (this.adsT || 0) + ((this.ads ? 1 : 0) - (this.adsT || 0)) * Math.min(1, dt * 13);
-    const adsZoom = this.weapon.def.category === 'pistol' ? 0.12 : this.weapon.def.id === 'bow' ? 0.15 : 0.2;
+    const opt = OPTICS[this.weapon.def.optic];
+    const adsZoom = opt?.zoom ?? (this.weapon.def.category === 'pistol' ? 0.12 : this.weapon.def.id === 'bow' ? 0.15 : 0.2);
     const targetFov = this.scoped && this.weapon.def.scope ? this.scopeFov() : settings.fov * (1 - adsZoom * this.adsT);
     if (Math.abs(cam.fov - targetFov) > 0.05) { cam.fov += (targetFov - cam.fov) * Math.min(1, dt * 16); cam.updateProjectionMatrix(); }
   }
@@ -206,7 +207,7 @@ export class Player extends Actor {
     // mirando pela mira (ADS): a arma vem para o centro e a linha de mira fica alinhada com o olho
     const ak = this.adsT || 0;
     if (ak > 0.001 && m.sight) {
-      const eye = cat === 'pistol' ? 0.34 : def.id === 'bow' ? 0.36 : (def.id === 'k47' || cat === 'shotgun' || def.id === 'gl') ? 0.3 : 0.21, e = ak * ak * (3 - 2 * ak);
+      const eye = OPTICS[def.optic]?.eye ?? (cat === 'pistol' ? 0.34 : def.id === 'bow' ? 0.36 : (def.id === 'k47' || cat === 'shotgun' || def.id === 'gl') ? 0.3 : 0.21), e = ak * ak * (3 - 2 * ak);
       const ax = -m.sight.x + this.swayX * 0.25, ay = -m.sight.y + this.swayY * 0.25 - Math.abs(Math.cos(bt)) * 0.004 * bob, az = -eye - m.sight.z + this.punch * 0.05;
       px += (ax - px) * e; py += (ay - py) * e; pz += (az - pz) * e;
       rx *= 1 - e * 0.5; ry *= 1 - e; rz *= 1 - e * 0.85;

@@ -12,7 +12,7 @@ const mk = (team = 'atk', money = 800) => { const a = new Actor({ name: 't', tea
 
 test('arsenal: todas as armas do menu existem com preço, dano e som', () => {
   for (const c of BUY_MENU) for (const id of c.items) {
-    if (['vest', 'vestHelmet', 'tknife', 'ammo'].includes(id) || GRENADES[id] || id.startsWith('knife:')) continue;
+    if (['vest', 'vestHelmet', 'tknife', 'ammo'].includes(id) || GRENADES[id] || id.startsWith('knife:') || id.startsWith('optic:')) continue;
     const w = WEAPONS[id]; assert.ok(w, id); assert.ok(w.price > 0 && w.damage > 0 && w.rpm > 0 && (w.sound || w.silent) && w.model, id);
   }
   const cats = new Set(Object.values(WEAPONS).map((w) => w.category));
@@ -109,4 +109,17 @@ test('munição extra enche a reserva; faca de arremesso mata com 1 acerto', asy
   assert.equal(buy(a, 'ammo').ok, true); assert.equal(pist.reserve, pist.def.reserve);
   assert.ok(buy(a, 'ammo').ok === false);
   assert.ok(THROW_KNIFE.damage >= 200);
+});
+
+test('miras: instala na arma principal, cobra, troca e recusa em sniper', async () => {
+  const { OPTICS } = await import('../src/core/config.js');
+  const a = new Actor({ name: 't', team: 'atk' }); a.money = 5000; a.resetForRound(100, 0, true);
+  assert.equal(cannotBuy(a, 'optic:reddot'), 'Precisa de arma principal');
+  buy(a, 'k47'); const m0 = a.money;
+  assert.equal(buy(a, 'optic:acog').ok, true); assert.equal(a.inventory[1].def.optic, 'acog'); assert.equal(m0 - a.money, OPTICS.acog.price);
+  assert.equal(a.inventory[1].def.id, 'k47');
+  assert.equal(cannotBuy(a, 'optic:acog'), 'Já instalada');
+  buy(a, 'optic:scope8'); assert.ok(a.inventory[1].def.scope && a.inventory[1].def.optic === 'scope8');
+  buy(a, 'optic:reddot'); assert.ok(!a.inventory[1].def.scope && a.inventory[1].def.optic === 'reddot');
+  a.money = 9000; buy(a, 'sniper'); assert.equal(cannotBuy(a, 'optic:holo'), 'Esta arma não aceita');
 });

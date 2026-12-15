@@ -1,5 +1,5 @@
 {
- "version": "0.6.0",
+ "version": "0.7.0",
  "files": [
   "src/ai/bot.js",
   "src/ai/character_model.js",

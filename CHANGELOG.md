@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 0.7.0 — 15/12/2026 — Loja de miras
+- **Nova categoria "Miras" na loja (B):** Red Dot T-1 ($200), Holográfica EX-3 ($300, janela larga e anel de 65 MOA),
+  Luneta 4x Prisma ($650, retículo em divisa com régua de queda, fibra ótica verde, +12% de precisão extra mirando),
+  Luneta 8x Longa ($950, luneta de atirador com tela de mira, 2º clique 16x) e Mira de ferro rebatível ($0).
+- A mira vai na arma principal (submetralhadoras, escopetas, fuzis, M-60 e lança-granadas) e fica com ela: troca a
+  qualquer momento, aparece na arma em 1ª pessoa, na prévia 3D da loja e na arma caída no chão.
+- Snipers e G-3 já têm luneta própria e não aceitam outra.
+- Mirando, a sensibilidade acompanha o zoom (mira 4x = mouse 4x mais fino).
+
 ## 0.6.0 — 15/12/2026 — Miras nas armas e mirar pela mira (ADS)
 - **Mirar pela mira:** segure o botão direito (no celular, o botão de mira liga/desliga). A arma vem para o centro,
   a linha de mira alinha com o olho, a visão aproxima (pistola 12%, armas longas 20%), a dispersão cai 55–65%,
