@@ -187,6 +187,19 @@ with sync_playwright() as p:
         g.startMatch({ map: prev, team: 'atk', mode: 'elim', economy: 'infinite', allies: 0, enemies: 1, diffAlly: 3, diffEnemy: 3, roundsToWin: 3, roundTime: 115, mixed: false, friendlyFire: false }); g.bots[0].update = () => {}; g.debugStep(5);
         return out; }''')
     check('modo_treino_alvos_moveis_sem_tiro', tr['map'] == 'treino' and tr['allies'] == 0 and tr['hp'] == 100 and tr['moved'] >= 3 and tr['jumps'] > 0 and tr['crouch'] > 0 and tr['respawn'] and tr['buy'] and tr['phase'] == 'live', tr)
+    hs = pg.evaluate('''() => { const g = window.__TS, p = g.player; for (let n = 0; n < 3000 && g.rounds.phase !== 'live'; n++) g.debugStep(1);
+        const e = g.bots[0]; e.update = () => {}; e.alive = true; e.health = 100; e.model.reset(); e.x = -10; e.z = 1.2; e.y = 0; p.x = -20; p.z = 0; p.y = 0; g.playerBuy('k47'); p.switchTo(1); g.debugStep(2);
+        const ang = () => { const d = g.aimDir(p), vx = e.x - p.x, vy = e.eyeY - p.eyeY, vz = e.z - p.z, L = Math.hypot(vx, vy, vz); return Math.acos((d.x*vx + d.y*vy + d.z*vz) / L) * 180 / Math.PI; };
+        g.settings.data.autoFire = 'off'; p.streak = 0; p.yaw = -Math.PI / 2; p.pitch = 0; for (let n = 0; n < 30; n++) g.debugStep(1); const a0 = ang();
+        p.streak = 3; p.yaw = -Math.PI / 2; p.pitch = 0; for (let n = 0; n < 30; n++) g.debugStep(1); const a3 = ang(); p.streak = 0;
+        e.health = 100; e.armor = 100; e.helmet = true; p.switchTo(2); p.weapon.equipping = 0; p.weapon.cooldown = 0;
+        const vx = e.x - p.x, vz = e.z - p.z, vy = (e.eyeY + 0.03) - p.eyeY; p.yaw = Math.atan2(-vx, -vz); p.pitch = Math.asin(vy / Math.hypot(vx, vy, vz)); p.weapon.shotsFired = 0;
+        g.fireWeapon(p, true); for (let n = 0; n < 3; n++) g.debugStep(1); g.settings.data.autoFire = 'auto';
+        return { a0: +a0.toFixed(1), a3: +a3.toFixed(1), headKill: !e.alive, melon: typeof g.audio.melonSplat }; }''')
+    check('rastreio_de_mira_e_headshot_1_tiro', hs['a0'] > 5 and hs['a3'] < 2 and hs['headKill'] and hs['melon'] == 'function', hs)
+    mx = pg.evaluate('''() => { const g = window.__TS, p = g.player; p.streak = 5; for (let n = 0; n < 120; n++) g.debugStep(1); const k5 = g.matrixK, vis = document.getElementById('matrix-fx').style.display;
+        p.streak = 0; for (let n = 0; n < 200; n++) g.debugStep(1); return { k5: +k5.toFixed(2), vis, k0: g.matrixK, hidden: document.getElementById('matrix-fx').style.display }; }''')
+    check('efeito_matrix_inimigos_lentos', mx['k5'] > 0.45 and mx['vis'] == 'block' and mx['k0'] == 0 and mx['hidden'] == 'none', mx)
     af = pg.evaluate('''() => { const g = window.__TS, p = g.player; for (let n = 0; n < 3000 && g.rounds.phase !== 'live'; n++) g.debugStep(1);
         const e = g.bots[0]; e.update = () => {}; e.alive = true; e.health = 100; e.armor = 0; e.model.reset(); g.playerBuy('k47'); p.switchTo(1); p.weapon.equipping = 0;
         p.x = -20; p.z = 0; p.y = 0; p.yaw = -Math.PI / 2; e.x = -12; e.z = 0; e.y = 0; p.pitch = Math.atan2(1.3 - p.eyeY, 8); g.debugStep(2);

@@ -18,6 +18,8 @@ export const DEFAULT_SETTINGS = {
   knifeSkin: 'tactical',
   autoFire: 'auto',         // auto (liga só no celular) | on | off
   buyAutoClose: true,
+  aimTrack: true,
+  matrix: true,
   myVoices: true, volVoices: 1.0,       // loja em roda fecha sozinha ao comprar arma
   lastMatch: null,
 };

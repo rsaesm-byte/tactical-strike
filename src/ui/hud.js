@@ -216,6 +216,34 @@ export class Hud {
     kf.prepend(d); while (kf.children.length > 6) kf.lastChild.remove(); setTimeout(() => d.remove(), 4000);
   }
 
+  // efeito Matrix: tela esverdeada, chuva de código nas bordas e "fantasma" de onde o inimigo vai estar
+  matrix(k, ghosts) {
+    const cv = $('matrix-fx'); if (!cv) return;
+    if (!k) { if (cv.style.display !== 'none') { cv.style.display = 'none'; $('matrix-tag').style.display = 'none'; } return; }
+    cv.style.display = 'block'; const tag = $('matrix-tag'); tag.style.display = 'block';
+    const pct = Math.round(k * 100); if (tag.dataset.p !== String(pct)) { tag.dataset.p = pct; tag.textContent = `MATRIX · inimigos ${pct}% mais lentos`; }
+    const W = innerWidth, H = innerHeight; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; this.mxCols = null; }
+    const c = cv.getContext('2d'); c.clearRect(0, 0, W, H);
+    const g = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.max(W, H) * 0.75);
+    g.addColorStop(0, `rgba(0,255,90,${0.03 * k * 2})`); g.addColorStop(1, `rgba(0,60,20,${0.55 * k * 2})`);
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    // chuva de caracteres só nas bordas (não atrapalha a mira)
+    const fs = 14, n = Math.ceil(W / fs); this.mxCols ||= Array.from({ length: n }, () => Math.random() * H);
+    c.font = `${fs}px monospace`; const band = W * 0.16;
+    for (let i = 0; i < n; i++) { const x = i * fs; if (x > band && x < W - band) continue;
+      const y = this.mxCols[i]; c.fillStyle = `rgba(120,255,150,${0.55 * k * 2})`; c.fillText(String.fromCharCode(0x30a0 + ((Math.random() * 96) | 0)), x, y);
+      c.fillStyle = `rgba(0,200,80,${0.25 * k * 2})`; c.fillText(String.fromCharCode(0x30a0 + ((Math.random() * 96) | 0)), x, y - fs * 2);
+      this.mxCols[i] = y > H + Math.random() * 400 ? 0 : y + fs * (0.35 + (i % 3) * 0.15); }
+    // previsão de movimento: linha do inimigo até onde ele vai estar + anel no ponto previsto
+    for (const q of ghosts || []) {
+      const x0 = (q.x0 + 1) / 2 * W, y0 = (1 - q.y0) / 2 * H, x = (q.x + 1) / 2 * W, y = (1 - q.y) / 2 * H, r = Math.max(6, Math.min(22, 260 / q.d));
+      c.strokeStyle = `rgba(80,255,130,${0.9 * Math.min(1, k * 3)})`; c.lineWidth = 2; c.setLineDash([4, 4]);
+      c.beginPath(); c.moveTo(x0, y0); c.lineTo(x, y); c.stroke(); c.setLineDash([]);
+      c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.stroke();
+      c.beginPath(); c.moveTo(x - r * 0.5, y); c.lineTo(x + r * 0.5, y); c.moveTo(x, y - r * 0.5); c.lineTo(x, y + r * 0.5); c.stroke();
+    }
+  }
+
   // modo treino: placar de desempenho no topo
   training(text) { const el = $('train-info'); if (!el) return; el.style.display = text ? 'block' : 'none'; if (text && el.textContent !== text) el.textContent = text; }
 
@@ -282,6 +310,7 @@ export class Hud {
     const scoped = p.scoped && p.scopeT > 0.7;
     $('scope').style.display = scoped ? 'block' : 'none'; $('scope').classList.toggle('dot', scoped && w.def.scope?.overlay === 'dot');
     $('crosshair').classList.toggle('locked', !!game.autoAim);
+    $('crosshair').classList.toggle('tracking', !!game.trackTarget && !game.autoAim);
     $('crosshair').style.display = scoped || (p.adsT || 0) > 0.4 || !p.alive || (w.def.category === 'sniper') || (game.buyMenu?.isOpen) ? 'none' : 'block';
     const spread = w.currentSpread({ moving: Math.min(1, Math.hypot(p.vx, p.vz) / 5.4), airborne: !p.onGround, crouching: p.crouching, scoped: p.scoped });
     const pxPerRad = innerHeight / 2 / Math.tan(game.camera.fov * Math.PI / 360);

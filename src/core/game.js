@@ -212,7 +212,7 @@ export class Game {
     this.rounds.on('roundEnd', (e) => this.onRoundEnd(e));
     this.rounds.on('matchOver', (e) => this.onMatchOver(e));
     this.matchStats = { kills: 0, deaths: 0, start: this.time };
-    this.train = this.cfg.mode === 'train' ? { kills: 0, heads: 0, shots: 0, hits: 0, t0: this.time } : null; this.hud.training?.(null);
+    this.train = this.cfg.mode === 'train' ? { kills: 0, heads: 0, shots: 0, hits: 0, t0: this.time } : null; this.hud.training?.(null); this.matrixK = 0; this.hud.matrix?.(0);
     this.menuMode = false; this.running = true; this.paused = false;
     this.hud.show(true);
     this.rounds.startMatch();
@@ -493,6 +493,47 @@ export class Game {
     return w.def.auto ? { hold: true, press: p.autoT - dt < 0.09 } : { hold: false, press: w.cooldown <= 0 && !w.busy };
   }
 
+  // rastreio de mira: depois de matar, a mira "gruda" no inimigo visível mais próximo do centro da tela.
+  // Fica mais forte a cada abate da sequência (1 → 5) e sobe do peito para a cabeça. Pode desligar nas configurações.
+  aimTrack(p, dt) {
+    this.trackTarget = null;
+    const lvl = p.streakLevel || 0;
+    if (!lvl || this.settings.data.aimTrack === false || !p.alive || this.buyOpen || !this.rounds || this.rounds.phase !== 'live') return;
+    const w = p.weapon, c = w?.def.category; if (!w || ['grenade', 'throwknife', 'melee'].includes(c)) return;
+    const d = this.aimDir(p), ox = p.x, oy = p.eyeY, oz = p.z, hk = Math.min(1, (lvl - 1) / 3);
+    let best = null, bestAng = (7 + lvl * 2.5) * Math.PI / 180, bv = null;
+    for (const e of this.actors) {
+      if (!e.alive || e === p || e.team === p.team) continue;
+      const ty = e.y + e.height * 0.66 + (e.eyeY + 0.03 - (e.y + e.height * 0.66)) * hk;
+      const vx = e.x - ox, vy = ty - oy, vz = e.z - oz, dist = Math.hypot(vx, vy, vz); if (dist < 0.5 || dist > 90) continue;
+      const ang = Math.acos(Math.max(-1, Math.min(1, (vx * d.x + vy * d.y + vz * d.z) / dist))); if (ang >= bestAng) continue;
+      if (this.world.raycast(ox, oy, oz, vx / dist, vy / dist, vz / dist, dist - 0.3) || this.smokeBlocks?.(ox, oy, oz, e.x, ty, e.z)) continue;
+      best = e; bestAng = ang; bv = { vx, vy, vz, dist };
+    }
+    if (!best) return;
+    const wantYaw = Math.atan2(-bv.vx, -bv.vz), wantPitch = Math.asin(bv.vy / bv.dist);
+    const s = 1 - Math.exp(-dt * (2.5 + lvl * 2.5)) * (p.ads ? 0.8 : 1);
+    let dy = wantYaw - p.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    p.yaw += dy * s; p.pitch += (wantPitch - p.pitch) * s;
+    this.trackTarget = best;
+  }
+
+  // efeito Matrix: onde cada inimigo visível vai estar daqui a ~0,4 s (posição prevista na tela)
+  matrixGhosts() {
+    const p = this.player, out = [], v = this._mv ||= new THREE.Vector3(), slow = 1 - this.matrixK, ahead = 0.4;
+    this.camera.updateMatrixWorld(); // projeção com a câmera deste quadro
+    for (const e of this.actors) {
+      if (!e.alive || e === p || e.team === p.team) continue;
+      const cy = e.y + e.height * 0.66;
+      const dx = e.x - p.x, dy = cy - p.eyeY, dz = e.z - p.z, L = Math.hypot(dx, dy, dz);
+      if (L > 90 || this.world.raycast(p.x, p.eyeY, p.z, dx / L, dy / L, dz / L, L - 0.4)) continue;
+      v.set(e.x, cy, e.z).project(this.camera); if (v.z > 1) continue; const now = { x: v.x, y: v.y };
+      v.set(e.x + e.vx * slow * ahead, cy + Math.max(-0.5, e.vy * slow * ahead), e.z + e.vz * slow * ahead).project(this.camera);
+      out.push({ x0: now.x, y0: now.y, x: v.x, y: v.y, d: L });
+    }
+    return out;
+  }
+
   // faca de arremesso: sai da altura dos olhos na direção da mira
   throwKnife(a) {
     const d = this.aimDir(a), w = a.inventory[5];
@@ -507,7 +548,8 @@ export class Game {
   projectileHit(owner, victim, dmg, head, dir, pos, def) {
     if (!victim.alive) return;
     const armored = head ? victim.helmet : victim.armor > 0;
-    const hp = armored ? dmg * 0.85 : dmg, ar = armored ? dmg * 0.15 : 0;
+    let hp = armored ? dmg * 0.85 : dmg, ar = armored ? dmg * 0.15 : 0;
+    if (head && owner === this.player && victim.team !== owner.team) { hp = victim.health + 999; ar = 0; } // headshot = 1 tiro
     const { killed, dealt } = applyDamage(victim, { health: Math.max(1, Math.round(hp)), armor: Math.round(ar) });
     victim.damageBy.set(owner, (victim.damageBy.get(owner) || 0) + dealt);
     this.effects.bloodHit(pos.x, pos.y, pos.z, dir, this.world, head);
@@ -624,7 +666,7 @@ export class Game {
     // sequência de kills: cada kill (até 5) deixa a mira mais precisa
     // mirando pela mira: dispersão cai 65% (rifles) a 55% (pistolas)
     const adsK = actor === this.player ? (actor.adsT || 0) * Math.min(0.85, (def.category === 'pistol' ? 0.55 : 0.65) + (OPTICS[def.optic]?.adsBonus || 0)) : 0;
-    const sharp = (1 - 0.12 * (actor.streakLevel || 0)) * (1 - adsK);
+    const sharp = (1 - 0.15 * (actor.streakLevel || 0)) * (1 - adsK);
     const spread = w.isMelee ? 0 : sharp * Math.max(0, w.currentSpread({ moving: Math.min(1, hs / 5.4), airborne: !actor.onGround, crouching: actor.crouching, scoped: actor.scoped }) - def.spreadPerShot);
     const pellets = def.projectile ? 0 : (def.pellets || 1);
     if (def.projectile) {
@@ -682,6 +724,7 @@ export class Game {
         if (dmgMul !== 1) { res.health = Math.round(res.health * dmgMul); res.armor = Math.round((res.armor || 0) * dmgMul); }
         if (ammo?.burn) { victim.burnT = ammo.burn; victim.burnBy = actor; }
         const head = zone === 'head';
+        if (head && isPlayer && victim.team !== actor.team) { res.health = victim.health + 999; res.armor = 0; } // headshot do jogador = morte na hora
         const { killed, dealt } = applyDamage(victim, res);
         victim.damageBy.set(actor, (victim.damageBy.get(actor) || 0) + dealt);
         this.effects.bloodHit(hx, hy, hz, dir, this.world, head);
@@ -777,7 +820,7 @@ export class Game {
       const p = this.player, multi = this.time - (p.lastKillAt ?? -99) < 4; p.lastKillAt = this.time;
       const ev = def.category === 'melee' ? 'knife' : head ? 'headshot' : multi ? 'multi' : 'kill';
       const played = this.voices?.play(ev, { force: true }) || (ev !== 'kill' && this.voices?.play('kill', { force: true }));
-      if (head) { this.hud.headshotToon(victim.team); if (!played) this.audio.headshotVoice(); }
+      if (head) { this.hud.headshotToon(victim.team); this.audio.melonSplat(); if (!played) setTimeout(() => this.audio.headshotVoice(), 260); }
     }
     if (victim === this.player) this.voices?.play('death', { force: true });
     if (this.cfg.mode === 'train' && killer === this.player && victim !== this.player && this.train) { this.train.kills++; if (head) this.train.heads++; }
@@ -891,6 +934,7 @@ export class Game {
       if (p.weapon.busy || !p.weapon.def.scope) p.scoped = false;
       // disparo
       // tiro automático (celular): mira em cima de um inimigo visível = atira sozinho (pode desligar)
+      this.aimTrack(p, dt);
       const auto = this.autoFireTarget(p, dt);
       const fireHeld = (input.mouse.left || input.touch.fire || auto.hold) && !this.buyOpen && !p.planting;
       const pressed = (input.mouse.leftPressed || input.touch.firePressed || auto.press) && !this.buyOpen;
@@ -926,10 +970,15 @@ export class Game {
       this.playerSpots(dt);
     } else this.updateSpectator(dt);
 
+    // --- efeito Matrix: a cada abate da sequência os inimigos ficam mais lentos (até 50%) ---
+    { const p = this.player, lvl = p.alive && this.settings.data.matrix !== false ? (p.streakLevel || 0) : 0;
+      this.matrixK = (this.matrixK || 0) + (lvl * 0.1 - (this.matrixK || 0)) * Math.min(1, dt * 3); if (this.matrixK < 0.004) this.matrixK = 0; }
+    const slow = 1 - this.matrixK;
     // --- bots ---
     for (const b of this.bots) {
+      const bdt = b.team !== this.player.team ? dt * slow : dt;
       if (b.alive && !frozen && !b.heldBy) {
-        b.update(this, dt);
+        b.update(this, bdt);
         if (this.cfg.mode === 'bomb') {
           if (b.hasBomb) this.bomb.plantStep(b, dt, b.acting && b.state === 'plant');
           else if (b.team === 'def') this.bomb.defuseStep(b, dt, b.acting && b.state === 'defuse');
@@ -942,7 +991,7 @@ export class Game {
       if (b.alive) {
         m.root.position.set(b.x, b.y, b.z); m.root.rotation.y = b.yaw;
         if (m.currentWeapon !== b.weapon.def.id || m.currentSkin !== b.weapon.def.skin) m.setWeapon(b.weapon.def.id, b.weapon.def.skin);
-        m.animate(dt, { speed: Math.hypot(b.vx, b.vz), aimPitch: b.pitch, crouch: Math.max(0, Math.min(1, (1.8 - b.height) / 0.6)), reload: b.weapon.reloading > 0 ? 1 - b.weapon.reloading / (b.weapon.reloadTotal || b.weapon.def.reloadTime) : -1 });
+        m.animate(bdt, { speed: Math.hypot(b.vx, b.vz), aimPitch: b.pitch, crouch: Math.max(0, Math.min(1, (1.8 - b.height) / 0.6)), reload: b.weapon.reloading > 0 ? 1 - b.weapon.reloading / (b.weapon.reloadTotal || b.weapon.def.reloadTime) : -1 });
         m.bombPack.visible = !!b.hasBomb;
         if (b.heldBy && this.takedown) { const h = Math.min(1, this.takedown.t / 0.35); m.neck.rotation.x = -0.75 * h; m.spine.rotation.x = -0.25 * h; }
       } else m.animate(dt, {});
@@ -969,6 +1018,7 @@ export class Game {
     // áudio: ouvinte na câmera
     const f = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion), u = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
     this.audio.setListener(this.camera.position, f, u);
+    this.hud.matrix?.(this.matrixK, this.matrixK > 0 ? this.matrixGhosts() : null);
     this.hud.update(this, dt);
     this.hud.scoreboard(this, input.is('score') || this.touchScore);
   }

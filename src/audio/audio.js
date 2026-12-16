@@ -112,11 +112,31 @@ export class AudioManager {
     const echo = 0.09 + Math.random() * 0.08 + far * 0.1;
     this.noiseBurst(out, t + echo, 0.2 * s.tail + 0.1, { type: 'bandpass', freq: s.base * 0.9, q: 0.7, gain: 0.22, attack: 0.004 });
     this.noiseBurst(out, t + echo * 2.1, 0.25 * s.tail + 0.1, { type: 'lowpass', freq: 700, q: 0.5, gain: 0.12, attack: 0.01 });
+    if (weapon.category === 'sniper') this.thunder(out, t, far, local);
     if (local) { // mecânica: ferrolho/slide e mola
       this.noiseBurst(out, t + 0.03, 0.03, { type: 'bandpass', freq: 4200, q: 7, gain: 0.16 });
       this.noiseBurst(out, t + 0.06, 0.025, { type: 'bandpass', freq: 2600, q: 5, gain: 0.12 });
       if (weapon.id === 'sniper') this.boltCycle(t + 0.35);
     }
+  }
+
+  // sniper: estalo de relâmpago + boom grave que bate no peito + trovão rolando pelo mapa (2–3 s)
+  thunder(out, t, far, local) {
+    const near = 1 - far * 0.7;
+    // estalo do raio: rachadura seca e muito alta, com "crepitar" logo em seguida
+    this.noiseBurst(out, t, 0.018, { type: 'highpass', freq: 2500, q: 0.5, gain: 1.6 * near, attack: 0.0004 });
+    for (let i = 0; i < 7; i++) this.noiseBurst(out, t + 0.008 + Math.random() * 0.09, 0.012 + Math.random() * 0.02, { type: 'bandpass', freq: 2500 + Math.random() * 4500, q: 2, gain: (0.5 + Math.random() * 0.5) * near, attack: 0.0005 });
+    // boom grave imponente
+    this.tone(out, t, 0.75, { type: 'sine', freq: 78, freqEnd: 26, gain: local ? 1.3 : 0.9 * near, attack: 0.003 });
+    this.tone(out, t + 0.01, 0.35, { type: 'triangle', freq: 150, freqEnd: 45, gain: 0.45 * near, attack: 0.002 });
+    this.noiseBurst(out, t + 0.005, 0.5, { type: 'lowpass', freq: 450, freqEnd: 90, q: 0.8, gain: 1.1 * near, attack: 0.004 });
+    // trovão rolando: várias ondas de ruído grave que vão e voltam, sumindo devagar
+    const roll = 1.8 + Math.random() * 0.8 + far * 0.8;
+    for (let i = 0; i < 6; i++) {
+      const st = t + 0.08 + i * (roll / 7) + Math.random() * 0.12, dur = 0.5 + Math.random() * 0.6, k = Math.pow(0.72, i);
+      this.noiseBurst(out, st, dur, { type: 'lowpass', freq: 650 * k + 160, freqEnd: 110, q: 0.6, gain: (0.55 + 0.25 * far) * k, attack: 0.06 + i * 0.03 });
+    }
+    this.noiseBurst(out, t + 0.05, roll, { type: 'lowpass', freq: 300, freqEnd: 60, q: 0.4, gain: 0.35, attack: 0.15 });
   }
 
   boltCycle(t) { // ferrolho da sniper: abrir, puxar, empurrar, fechar
@@ -264,6 +284,26 @@ export class AudioManager {
   }
   keypad(i) { if (!this.enabled) return; const out = this.out('weapons', null, { reverb: 0 }); this.tone(out, this.ctx.currentTime, 0.07, { type: 'square', freq: 900 + (i % 4) * 140, gain: 0.06 }); }
   defuseClick() { if (!this.enabled) return; const out = this.out('weapons', null, { reverb: 0 }); this.noiseBurst(out, this.ctx.currentTime, 0.04, { type: 'bandpass', freq: 3000, q: 8, gain: 0.25 }); }
+
+  // headshot: "melancia explodindo" — pancada grave, estalo da casca, esguicho molhado e respingos caindo
+  melonSplat() {
+    if (!this.enabled) return;
+    const ctx = this.ctx, t = ctx.currentTime, out = this.out('weapons', null, { reverb: 0.25 }); out.gain.value = 1.1;
+    this.tone(out, t, 0.22, { type: 'sine', freq: 120, freqEnd: 38, gain: 0.9, attack: 0.001 });            // tum grave
+    this.tone(out, t, 0.08, { type: 'triangle', freq: 260, freqEnd: 90, gain: 0.35, attack: 0.001 });
+    this.noiseBurst(out, t, 0.06, { type: 'highpass', freq: 2500, q: 0.7, gain: 0.7, attack: 0.0005 });      // crack da casca
+    this.noiseBurst(out, t + 0.004, 0.09, { type: 'bandpass', freq: 1400, freqEnd: 600, q: 0.9, gain: 0.9, attack: 0.001 });
+    this.noiseBurst(out, t + 0.015, 0.38, { type: 'lowpass', freq: 2200, freqEnd: 300, q: 1.2, gain: 0.75, attack: 0.004 }); // esguicho
+    // "squish" molhado: ruído com filtro passa-faixa varrendo rápido para cima e para baixo
+    for (let i = 0; i < 3; i++) this.noiseBurst(out, t + 0.03 + i * 0.05, 0.1, { type: 'bandpass', freq: 500 + i * 250, freqEnd: 1800 - i * 300, q: 5, gain: 0.45, attack: 0.002 });
+    this.tone(out, t + 0.02, 0.16, { type: 'sawtooth', freq: 180, freqEnd: 70, gain: 0.08 });
+    // pedaços e gotas caindo no chão
+    for (let i = 0; i < 16; i++) {
+      const dt = 0.12 + Math.random() * 0.75, f = 700 + Math.random() * 2600;
+      this.noiseBurst(out, t + dt, 0.025 + Math.random() * 0.04, { type: 'bandpass', freq: f, freqEnd: f * 0.6, q: 6, gain: 0.12 + Math.random() * 0.22, attack: 0.001 });
+      if (Math.random() < 0.4) this.tone(out, t + dt, 0.05, { type: 'sine', freq: 900 + Math.random() * 900, freqEnd: 400, gain: 0.05 });
+    }
+  }
 
   // voz cômica do headshot: síntese de fala do navegador (sem arquivos de áudio) + jingle
   headshotVoice() {

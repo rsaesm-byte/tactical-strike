@@ -72,6 +72,8 @@
         <label class="check"><input data-set="cameraShake" type="checkbox"> Tremor de câmera</label>
         <label class="check"><input data-set="showFps" type="checkbox"> Mostrar FPS</label>
         <label>Tiro automático ao mirar no inimigo<select data-set="autoFire"><option value="auto">Só no celular</option><option value="on">Sempre ligado</option><option value="off">Desligado</option></select></label>
+        <label class="check"><input data-set="matrix" type="checkbox"> Efeito Matrix: inimigos mais lentos e previsão de movimento depois de abates</label>
+        <label class="check"><input data-set="aimTrack" type="checkbox"> Mira segue o inimigo depois de abates (rastreio de mira)</label>
         <label class="check"><input data-set="buyAutoClose" type="checkbox"> Loja do celular fecha sozinha ao comprar arma</label>
       </div>
       <div class="tab" id="s-video">
@@ -142,6 +144,7 @@
 <!-- HUD -->
 <div id="hud" class="hidden">
       <canvas id="blood-screen"></canvas>
+      <canvas id="matrix-fx"></canvas><div id="matrix-tag"></div>
   <div id="crosshair"><canvas id="cross-canvas" width="120" height="120"></canvas></div>
   <div id="hitmarker"></div>
   <div id="scope"><div class="scope-ring"></div></div>

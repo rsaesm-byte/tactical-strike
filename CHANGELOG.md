@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## 0.14.0 — 15/12/2026 — Rastreio de mira, efeito Matrix e headshot de 1 tiro
+- **Rastreio de mira:** depois de um abate a mira passa a "seguir" o inimigo visível mais próximo do centro da tela.
+  A cada abate da sequência ela gruda mais forte e sobe do peito para a cabeça. A mira fica laranja enquanto
+  rastreia. Pode desligar em Configurações → Jogo.
+- **Precisão:** cada nível da sequência reduz mais a dispersão dos tiros (15% por abate, antes 12%).
+- **Efeito Matrix:** quanto mais você mata sem morrer, mais lentos ficam os inimigos (10% por abate, até 50%):
+  tela esverdeada, chuva de código nas bordas e uma linha + anel mostrando onde cada inimigo vai estar em 0,4 s.
+  Pode desligar em Configurações → Jogo.
+- **Headshot de 1 tiro:** qualquer arma sua (inclusive arco, besta e faca arremessada) mata na hora com tiro na
+  cabeça, mesmo com capacete. Vale só para os seus tiros.
+- **Som de melancia explodindo** no headshot: pancada grave, estalo da casca, esguicho molhado e pedaços caindo.
+- **Snipers com som de trovão:** estalo de relâmpago, boom grave e trovão rolando pelo mapa por 2–3 s.
+
 ## 0.13.0 — 15/12/2026 — Modo treino
 - **Jogar → Modo → Treino:** campo de tiro fechado e pequeno (40 × 26 m) com linha de tiro, marcações de distância
   a cada 5 m, coberturas baixas, pilares e caixotes.
